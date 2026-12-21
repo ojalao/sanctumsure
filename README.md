@@ -1,0 +1,74 @@
+# SanctumSure
+
+**Simplifying Church Charity Registration, Governance and Annual Compliance.**
+
+SanctumSure is a multi-tenant SaaS platform that helps church charities in England and Wales, their
+denominations and professional advisers prepare for charity registration (the temporary church
+exception ends on 31 March 2031) and manage ongoing compliance.
+
+The product name is configuration (`PRODUCT_NAME`, `NEXT_PUBLIC_PRODUCT_NAME`).
+
+> SanctumSure is a regulatory guidance and preparation tool. It is not legal advice, and it does
+> not submit anything to the Charity Commission.
+
+## Status
+
+Phase 1 (foundation) is built and tested, with the eligibility engine and annual-reporting
+thresholds engine pulled forward. See [docs/02-progress-register.md](docs/02-progress-register.md).
+
+## Repository layout
+
+```
+backend/    FastAPI API, SQLAlchemy models, Alembic migrations (incl. RLS), engines, tests
+frontend/   Next.js (App Router) + TypeScript + Tailwind portal
+docs/       Architecture, progress register, security, regulatory rules
+deploy/     Database bootstrap SQL
+```
+
+## Run locally
+
+Requirements: Python 3.12+, Node 22, PostgreSQL 16 (or Docker).
+
+```bash
+# 1. Database roles (once, as a superuser)
+psql -U postgres -f deploy/init-db.sql
+psql -U postgres -c "CREATE DATABASE sanctumsure_test OWNER sanctumsure_owner;"
+psql -U postgres -d sanctumsure_test -c "CREATE EXTENSION citext; CREATE EXTENSION pgcrypto;"
+psql -U postgres -c "ALTER ROLE sanctumsure_owner CREATEDB;"
+
+# 2. Backend
+cd backend
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env            # edit passwords and JWT_SECRET
+alembic upgrade head
+python -m app.seed.seed --demo  # platform root, approved rule sets, demo data
+uvicorn app.main:app --reload   # http://localhost:8000/api/docs
+
+# 3. Frontend
+cd ../frontend
+npm install && npm run dev      # http://localhost:3000
+```
+
+Or: `docker compose up --build`.
+
+### Demo accounts (demonstration data only)
+
+All share the password `Demo-Password-2026!`. Every demo organisation is flagged `is_demo` and
+shown with a "Demonstration data" label.
+
+| Email | Role |
+|---|---|
+| church.admin@demo.sanctumsure.example | Church Administrator, Grace Baptist Church (excepted, £64k) |
+| denomination.admin@demo.sanctumsure.example | Denomination Administrator, Demo Baptist Association (2 regions, 3 churches) |
+| independent.admin@demo.sanctumsure.example | Church Administrator, independent church (onboarding not started) |
+| platform.admin@demo.sanctumsure.example | Platform Super Administrator |
+| rules.one@ / rules.two@demo.sanctumsure.example | Regulatory Administrators (two needed to approve a rule change) |
+
+## Tests
+
+```bash
+cd backend && pytest -q     # 70 tests: engines, auth, MFA, RBAC, RLS tenant isolation, API flows
+```
+
+The tests run against a real PostgreSQL database as the RLS-restricted application role.

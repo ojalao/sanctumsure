@@ -1,0 +1,50 @@
+"use client";
+import { useEffect, useState } from "react";
+import { Alert, Field, Loading, StatusBadge } from "@/components/ui";
+import { api, errorText } from "@/lib/api";
+import { useChurchId } from "@/lib/useChurchId";
+
+type Trustee = { id: string; full_name: string; email: string | null; trustee_role: string | null; appointment_date: string | null; country_of_residence: string | null; details_confirmed_at: string | null; date_of_birth?: string | null; home_address?: string | null };
+const EMPTY = { full_name: "", email: "", trustee_role: "Trustee", appointment_date: "", date_of_birth: "", home_address: "", country_of_residence: "United Kingdom" };
+
+export default function Trustees() {
+  const id = useChurchId();
+  const [rows, setRows] = useState<Trustee[] | null>(null);
+  const [f, setF] = useState(EMPTY);
+  const [err, setErr] = useState<string | null>(null);
+  const load = () => api<Trustee[]>(`/api/churches/${id}/trustees`).then(setRows).catch((e) => setErr(errorText(e)));
+  useEffect(() => { load(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function add(e: React.FormEvent) {
+    e.preventDefault(); setErr(null);
+    try { await api(`/api/churches/${id}/trustees`, { body: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v || null])) }); setF(EMPTY); load(); }
+    catch (e) { setErr(errorText(e)); }
+  }
+  if (!rows) return <Loading />;
+  const canPrivate = rows.some((r) => "home_address" in r);
+  return (
+    <div className="space-y-6">
+      <div><h1 className="h1">Trustees</h1><p className="mt-1 max-w-3xl text-sm text-slate-700">The Charity Commission asks for each trustee&apos;s name, date of birth and address when you register. Dates of birth and home addresses are private: only people with permission can see them, and they never appear in reports. Trustee declarations and electronic approvals arrive in Phase 3.</p></div>
+      {err && <Alert kind="error">{err}</Alert>}
+      <div className="overflow-x-auto rounded-xl border border-navy-100 bg-white">
+        <table className="w-full text-left text-sm">
+          <caption className="sr-only">Trustee register</caption>
+          <thead className="bg-navy-50 text-navy-900"><tr><th className="p-3">Name</th><th className="p-3">Role</th><th className="p-3">Appointed</th><th className="p-3">Lives in</th>{canPrivate && <th className="p-3">Date of birth (private)</th>}<th className="p-3">Status</th></tr></thead>
+          <tbody>{rows.map((t) => (
+            <tr key={t.id} className="border-t border-navy-100"><td className="p-3 font-medium">{t.full_name}<br /><span className="text-xs text-slate-600">{t.email}</span></td><td className="p-3">{t.trustee_role}</td><td className="p-3">{t.appointment_date ?? "Not recorded"}</td><td className="p-3">{t.country_of_residence ?? "Not recorded"}</td>{canPrivate && <td className="p-3">{t.date_of_birth ?? "Not recorded"}</td>}<td className="p-3"><StatusBadge light={t.details_confirmed_at ? "green" : "amber"} text={t.details_confirmed_at ? "Confirmed by trustee" : "Awaiting trustee confirmation"} /></td></tr>
+          ))}{rows.length === 0 && <tr><td className="p-3" colSpan={6}>No trustees recorded yet.</td></tr>}</tbody>
+        </table>
+      </div>
+      <form onSubmit={add} className="card grid gap-4 sm:grid-cols-2">
+        <h2 className="h2 sm:col-span-2">Add a trustee</h2>
+        <Field id="fn" label="Full legal name"><input id="fn" className="input" required value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} /></Field>
+        <Field id="te" label="Email"><input id="te" type="email" className="input" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
+        <Field id="tr" label="Role"><input id="tr" className="input" value={f.trustee_role} onChange={(e) => setF({ ...f, trustee_role: e.target.value })} /></Field>
+        <Field id="ta" label="Appointment date"><input id="ta" type="date" className="input" value={f.appointment_date} onChange={(e) => setF({ ...f, appointment_date: e.target.value })} /></Field>
+        <Field id="td" label="Date of birth (private)"><input id="td" type="date" className="input" value={f.date_of_birth} onChange={(e) => setF({ ...f, date_of_birth: e.target.value })} /></Field>
+        <Field id="tc" label="Country of residence"><input id="tc" className="input" value={f.country_of_residence} onChange={(e) => setF({ ...f, country_of_residence: e.target.value })} /></Field>
+        <div className="sm:col-span-2"><Field id="th" label="Home address (private)"><textarea id="th" className="input" rows={2} value={f.home_address} onChange={(e) => setF({ ...f, home_address: e.target.value })} /></Field></div>
+        <div><button className="btn-primary">Add trustee</button></div>
+      </form>
+    </div>
+  );
+}
