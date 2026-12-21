@@ -46,6 +46,9 @@ class ChurchProfile(TimestampMixin, Base):
     financial_year_end_day: Mapped[int | None] = mapped_column(Integer)
     number_of_trustees: Mapped[int | None] = mapped_column(Integer)
 
+    # Privacy by design: documents are only sent to an external AI service if the church opts in.
+    ai_extraction_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, server_default="false")
+
     onboarding_step: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     onboarding_completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

@@ -13,8 +13,8 @@ The product name is configuration (`PRODUCT_NAME`, `NEXT_PUBLIC_PRODUCT_NAME`).
 
 ## Status
 
-Phase 1 (foundation) is built and tested, with the eligibility engine and annual-reporting
-thresholds engine pulled forward. See [docs/02-progress-register.md](docs/02-progress-register.md).
+Phase 1 (foundation) and Phase 2 (document intelligence) are built and tested, with the
+eligibility engine and annual-reporting thresholds engine pulled forward. See [docs/02-progress-register.md](docs/02-progress-register.md).
 
 ## Repository layout
 
@@ -27,7 +27,9 @@ deploy/     Database bootstrap SQL
 
 ## Run locally
 
-Requirements: Python 3.12+, Node 22, PostgreSQL 16 (or Docker).
+Requirements: Python 3.12+, Node 22, PostgreSQL 16 (or Docker). For reading documents: Tesseract
+(`tesseract-ocr`, English data), libmagic, and LibreOffice for legacy .doc/.ppt/.ods files. In
+production, ClamAV (`clamd`) is required for upload scanning.
 
 ```bash
 # 1. Database roles (once, as a superuser)
@@ -52,6 +54,20 @@ npm install && npm run dev      # http://localhost:3000
 
 Or: `docker compose up --build`.
 
+### Sample documents
+
+`python -m app.seed.sample_documents ../sample-documents` (from `backend/`) writes fictional
+documents for the demo church: a constitution (DOCX), accounts (text PDF and a scanned PDF),
+trustee minutes (TXT), a safeguarding policy (PDF) and a denominational membership certificate
+(PNG photo). Upload them on the Documents page to try extraction and review.
+
+### Optional AI extraction
+
+Documents are always read with SanctumSure's built-in rules. To add Claude as well, set
+`LLM_PROVIDER=anthropic` and provide credentials on the server (`ant auth login` or
+`ANTHROPIC_API_KEY`), then a church administrator turns on "AI reading" for their church.
+Requests use `claude-opus-5-5` with structured output and server-side fallbacks on refusal enabled.
+
 ### Demo accounts (demonstration data only)
 
 All share the password `Demo-Password-2026!`. Every demo organisation is flagged `is_demo` and
@@ -68,7 +84,7 @@ shown with a "Demonstration data" label.
 ## Tests
 
 ```bash
-cd backend && pytest -q     # 70 tests: engines, auth, MFA, RBAC, RLS tenant isolation, API flows
+cd backend && pytest -q     # 90 tests: engines, auth, MFA, RBAC, RLS tenant isolation, documents, API flows
 ```
 
 The tests run against a real PostgreSQL database as the RLS-restricted application role.

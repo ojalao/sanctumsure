@@ -63,31 +63,38 @@ class P(str, Enum):
     rules_approve = "rules.approve"
     platform_admin = "platform.admin"
     reports_view = "reports.view"
+    docs_view = "documents.view"
+    docs_view_confidential = "documents.view_confidential"
+    docs_view_restricted = "documents.view_restricted"
+    docs_upload = "documents.upload"
+    docs_review = "documents.review"
+    ai_settings = "documents.ai_settings"
 
 
 _ALL = set(P)
 _CHURCH_RW = {P.org_view, P.org_edit, P.users_view, P.users_manage, P.church_profile_edit, P.assessment_run,
               P.trustees_view_private, P.trustees_manage, P.finance_view, P.finance_edit, P.compliance_manage,
               P.audit_view, P.rules_view, P.reports_view}
+_DOCS_RW = {P.docs_view, P.docs_view_confidential, P.docs_upload, P.docs_review}
 
 ROLE_PERMISSIONS: dict[Role, set[P]] = {
     Role.platform_super_admin: _ALL - {P.rules_approve},
     Role.platform_support_admin: {P.org_view, P.users_view, P.rules_view, P.audit_view},
     Role.regulatory_admin: {P.rules_view, P.rules_propose, P.rules_approve, P.assessment_override},
-    Role.denomination_admin: _CHURCH_RW | {P.org_create_child, P.assessment_override} - {P.trustees_view_private},
+    Role.denomination_admin: (_CHURCH_RW | _DOCS_RW | {P.org_create_child, P.assessment_override}) - {P.trustees_view_private},
     Role.regional_admin: {P.org_view, P.org_edit, P.org_create_child, P.users_view, P.users_manage, P.assessment_run,
-                          P.finance_view, P.compliance_manage, P.rules_view, P.reports_view},
-    Role.church_admin: _CHURCH_RW,
+                          P.finance_view, P.compliance_manage, P.rules_view, P.reports_view, P.docs_view, P.docs_view_confidential},
+    Role.church_admin: _CHURCH_RW | _DOCS_RW | {P.docs_view_restricted, P.ai_settings},
     Role.church_trustee: {P.org_view, P.users_view, P.assessment_run, P.finance_view, P.application_approve,
-                          P.rules_view, P.reports_view},
+                          P.rules_view, P.reports_view, P.docs_view, P.docs_view_confidential, P.docs_view_restricted},
     Role.church_secretary: {P.org_view, P.org_edit, P.users_view, P.church_profile_edit, P.trustees_manage,
-                            P.trustees_view_private, P.rules_view, P.reports_view},
-    Role.treasurer: {P.org_view, P.users_view, P.finance_view, P.finance_edit, P.rules_view, P.reports_view},
+                            P.trustees_view_private, P.rules_view, P.reports_view} | _DOCS_RW | {P.docs_view_restricted},
+    Role.treasurer: {P.org_view, P.users_view, P.finance_view, P.finance_edit, P.rules_view, P.reports_view} | _DOCS_RW,
     Role.compliance_officer: {P.org_view, P.users_view, P.church_profile_edit, P.assessment_run, P.finance_view,
-                              P.compliance_manage, P.audit_view, P.rules_view, P.reports_view},
+                              P.compliance_manage, P.audit_view, P.rules_view, P.reports_view} | _DOCS_RW,
     Role.external_adviser: {P.org_view, P.church_profile_edit, P.assessment_run, P.assessment_override, P.finance_view,
-                            P.compliance_manage, P.rules_view, P.reports_view},
-    Role.read_only: {P.org_view, P.rules_view, P.reports_view},
+                            P.compliance_manage, P.rules_view, P.reports_view} | _DOCS_RW,
+    Role.read_only: {P.org_view, P.rules_view, P.reports_view, P.docs_view},
 }
 
 # Roles a holder of users.manage may grant (prevents privilege escalation).

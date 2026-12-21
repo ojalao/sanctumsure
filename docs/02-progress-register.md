@@ -23,6 +23,16 @@ Last updated: 21 December 2026
 | Trustee register (basic) | Commission / internal / private field classification; DOB and address hidden without permission | privacy test |
 | Audit log | Append-only (UPDATE/DELETE revoked from app role), sensitive fields redacted | append-only test |
 | Frontend portal | Login, sign-up, invitation, dashboards, onboarding, eligibility, trustees, compliance, team, audit trail, rules, MFA; responsive; skip link, focus styles, labelled fields | end-to-end browser script |
+| Document upload and intake (Phase 2) | Multi-file and ZIP upload; extension allowlist with content sniffing; size, entry-count, ratio, nesting and encryption limits for ZIPs; duplicate detection by SHA-256 | `test_documents.py` intake tests |
+| Malware and active-content scanning | ClamAV (clamd or clamscan) in production, enforced at start-up; built-in structural scanner for development (EICAR, executables, PDF scripts/launch/embedded files, Office and ODF macros); blocked uploads audited | scanning test |
+| Encrypted original storage + signed links | AES-256-GCM local storage (dev) or S3 with SSE-KMS; HMAC-signed 5-minute links bound to the user, re-checked under RLS on use; PDFs previewed as server-rendered page images, never run in the browser | signed-link test |
+| Text, table and OCR extraction | PDF (text + OCR of image-only pages), DOCX, DOC/PPT/ODS via sandboxed LibreOffice, XLSX, XLS, CSV, ODT, RTF, TXT, PPTX, JPG/PNG/TIFF/HEIC via Tesseract with confidence, EML, MSG | sample-document and office-format tests |
+| Classification and field extraction | 17 document types with reasons and confidence; per-type fields (constitution, accounts, minutes, safeguarding policy, insurance, affiliation, registration certificate) with page and source line; missing-information and internal-consistency issues | extraction tests |
+| Optional AI extraction | Provider interface (Anthropic Claude Opus 5.5 with structured JSON output and server-side fallbacks, or none); off unless the platform configures it AND the church opts in; personal identifiers redacted first; every call logged (counts only); quotes checked against the document and unverified values marked low confidence | fake-provider test, request-shape and refusal test |
+| Human verification | Confirm, correct (with note) or reject each value; nothing applied until confirmed; apply to church profile or financial year (source `verified_accounts`) with permission check and audit; discrepancy flags against existing records; document only verified when every value is reviewed | review/apply test |
+| Document repository | 10 categories, metadata, search and filters, versions, replacement, archive and restore, expiry dates with 60-day warning, confidentiality levels (internal / confidential / restricted) with role-based visibility, personal values hidden from users who cannot review | repository and confidentiality tests |
+| Background worker | `python -m app.worker` with `FOR UPDATE SKIP LOCKED`; inline processing for development | worker test |
+| Documents UI | Upload with drag and drop, key-documents checklist, repository table, side-by-side review screen, AI settings and activity log, onboarding step 9 upload, dashboard "Key documents" status | browser run |
 | Docker Compose, CI workflow, env templates | CI runs backend tests on Postgres, builds frontend, dependency audits | — |
 
 ## Partially completed
@@ -37,7 +47,7 @@ Last updated: 21 December 2026
 
 ## Outstanding (by phase)
 
-- Phase 2: document upload, AV scan, S3 storage, OCR, classification, extraction, verification UI, repository.
+- Phase 2 follow-ups: expiry reminder emails (Phase 5 scheduler), bulk re-classification UI, table extraction for multi-column accounts layouts beyond the first figure on a line, Welsh-language documents, live test of the Anthropic provider with a real key, S3 storage test against a real bucket.
 - Phase 3: trustee declarations and approvals, governance records, application builder, completeness engine, evidence-bound AI drafting, application pack, manual-submission recording.
 - Phase 4: bulk import with AI column mapping and duplicate detection, consolidated report exports.
 - Phase 5: annual compliance workflow, accounts records, annual return preparation, reminder scheduler, policy reviews.
@@ -54,12 +64,16 @@ Last updated: 21 December 2026
 5. Church-level users cannot see the name of their parent region (RLS hides it); show it via a safe summary field.
 6. Charity numbers are not verified against the Register of Charities yet (needs Register API key).
 7. Seeded rule sets are marked approved by the system; a regulatory administrator must review and re-approve before go-live (see `docs/03-regulatory-rules.md`).
+8. The development scanner is structural only; production refuses to start without ClamAV (`SCANNER=clamav`). ClamAV signatures could not be downloaded in the build container, so ClamAV itself was not exercised by tests.
+9. Rules-based field extraction reads the first figure after a label, which suits the common two-column "this year / last year" layout; unusual layouts need the AI provider or manual entry. Every value is still checked by a person.
+10. The Anthropic provider was tested against a mocked client only (no API key in the build environment).
+11. Legacy .doc/.ppt/.ods need LibreOffice on the worker host; without it those files are stored but marked "could not be read".
 
 ## Testing results
 
-- Backend: 70 passed (pytest, real PostgreSQL 16, RLS-restricted role).
-- Frontend: production build passes; end-to-end browser script (demo church dashboard, eligibility, onboarding, trustees, compliance, denomination dashboard, fresh sign-up through 12-step onboarding to eligibility, mobile view) passed with no console errors.
+- Backend: 90 passed (pytest, real PostgreSQL 16, RLS-restricted role), including 20 Phase 2 document tests.
+- Frontend: production build passes; end-to-end browser script (demo church dashboard, eligibility, onboarding, trustees, compliance, denomination dashboard, fresh sign-up through 12-step onboarding to eligibility, mobile view) passed with no console errors. Phase 2 browser run: upload of six sample documents (DOCX constitution, text and scanned PDF accounts, TXT minutes, PDF policy, PNG certificate), review with confirm/correct/apply, dashboard update, mobile view; no console errors. Screenshots in `docs/screenshots/phase2-*`.
 
 ## Outstanding dependencies
 
-GitHub repository (requested from Olu); AI provider account and data-processing terms; OCR provider; S3 bucket and KMS key (UK region); email provider; Stripe account; Charity Commission Register API key; DPO / legal review of the data protection pack.
+Anthropic API key and data-processing terms (or another provider); ClamAV signature updates on the worker host; S3 bucket and KMS key (UK region); email provider; Stripe account; Charity Commission Register API key; DPO / legal review of the data protection pack.

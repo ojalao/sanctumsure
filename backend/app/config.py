@@ -27,6 +27,22 @@ class Settings(BaseSettings):
     lockout_minutes: int = 15
     login_rate_limit_per_minute: int = 10
 
+    # Documents (Phase 2)
+    storage_backend: str = "local"            # local | s3
+    storage_dir: str = "./var/storage"
+    storage_encryption_key: str = "dev-only-storage-key-change-me-0123456789"
+    s3_bucket: str | None = None
+    s3_kms_key_id: str | None = None
+    max_upload_mb: int = 25
+    max_zip_entries: int = 200
+    max_zip_uncompressed_mb: int = 250
+    scanner: str = "builtin"                  # builtin | clamav  (production requires clamav)
+    clamd_socket: str | None = None
+    process_inline: bool = True               # False: a separate worker (python -m app.worker) processes the queue
+    llm_provider: str = "none"                # none | anthropic
+    llm_model: str = "claude-opus-5-5"
+    file_url_seconds: int = 300
+
     require_mfa_for_admins: bool = False  # set True in production
     cors_origins: str = "http://localhost:3000"
 
@@ -40,4 +56,8 @@ def get_settings() -> Settings:
     s = Settings()
     if s.is_production and s.jwt_secret.startswith("dev-only"):
         raise RuntimeError("JWT_SECRET must be set in production")
+    if s.is_production and s.storage_encryption_key.startswith("dev-only"):
+        raise RuntimeError("STORAGE_ENCRYPTION_KEY must be set in production")
+    if s.is_production and s.scanner != "clamav":
+        raise RuntimeError("Production requires SCANNER=clamav; the built-in scanner is for development only")
     return s

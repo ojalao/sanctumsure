@@ -60,3 +60,14 @@ export function errorText(e: unknown): string {
   }
   return "Something went wrong. Please try again.";
 }
+
+/** Multipart upload (documents). Same auth and refresh handling as api(). */
+export async function apiUpload<T = unknown>(path: string, form: FormData, retry = true): Promise<T> {
+  if (!accessToken && retry) await refresh();
+  const r = await fetch(path, { method: "POST", headers: accessToken ? { authorization: `Bearer ${accessToken}` } : {}, body: form });
+  if (r.status === 401 && retry && (await refresh())) return apiUpload<T>(path, form, false);
+  const text = await r.text();
+  const data = text ? JSON.parse(text) : undefined;
+  if (!r.ok) throw new ApiError(r.status, data?.detail ?? data);
+  return data as T;
+}

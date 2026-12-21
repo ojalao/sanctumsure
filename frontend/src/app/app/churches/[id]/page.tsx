@@ -15,11 +15,14 @@ type Dash = {
   recent_activity: { at: string; action: string; actor: string }[];
 };
 
-const LINKS: Record<string, string> = { onboarding: "onboarding", eligibility: "eligibility", trustees: "trustees", annual_compliance: "compliance" };
+const LINKS: Record<string, string> = { onboarding: "onboarding", eligibility: "eligibility", trustees: "trustees", documents: "documents", annual_compliance: "compliance" };
 const ACTION: Record<string, string> = {
   "church.created": "Church workspace created", "church.profile_updated": "Church details updated", "church.onboarding_completed": "Onboarding completed",
   "assessment.run": "Eligibility assessment run", "assessment.overridden": "Assessment reviewed by a professional", "trustee.added": "Trustee added",
   "invitation.created": "Person invited", "invitation.accepted": "Invitation accepted", "membership.updated": "Access changed", "financial_year.saved": "Financial year saved",
+  "document.uploaded": "Document uploaded", "document.downloaded": "Document opened or downloaded", "document.link_issued": "Secure document link issued", "document.updated": "Document details changed", "document.archived": "Document archived", "document.reprocess": "Document read again", "document.rejected": "Upload not accepted", "church.ai_extraction_setting": "AI reading setting changed", "document.version_added": "New version of a document uploaded", "document.verified": "Document checked and verified",
+  "document.blocked_by_scan": "Upload blocked by the security scan", "extraction.field.confirmed": "Extracted value confirmed", "extraction.field.corrected": "Extracted value corrected",
+  "extraction.field.rejected": "Extracted value rejected", "finance.updated_from_document": "Finances updated from verified accounts", "church.profile.updated_from_document": "Church details updated from a verified document",
 };
 const fmt = (d: string) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
@@ -56,6 +59,7 @@ export default function ChurchDashboard() {
             <li key={i.key} className="card flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2"><h3 className="font-semibold">{i.label}</h3><StatusBadge light={i.light} /></div>
               <p className="text-sm text-slate-700">{i.detail}</p>
+              {i.missing && i.missing.length > 0 && <p className="text-sm text-slate-700"><span className="font-medium">Still needed:</span> {i.missing.join("; ")}</p>}
               {LINKS[i.key] && <Link href={`/app/churches/${id}/${LINKS[i.key]}`} className="mt-auto text-sm font-semibold text-accent-700 underline">Open {i.label.toLowerCase()}</Link>}
             </li>
           ))}

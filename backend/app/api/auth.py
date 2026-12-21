@@ -17,7 +17,7 @@ from app.models import (ChurchProfile, Invitation, LoginEvent, Membership, Organ
 from app.security.passwords import hash_password, new_token, token_digest, validate_password_strength, verify_password
 from app.security.ratelimit import limiter
 from app.security.rbac import CASCADING_ROLES, Role
-from app.security.tokens import create_access_token, create_mfa_challenge_token, decode_token
+from app.security.tokens import create_mfa_challenge_token, decode_token
 from app.services import audit
 from app.services.auth import issue_tokens, platform_root, rotate_refresh
 

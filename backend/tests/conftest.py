@@ -10,6 +10,9 @@ import uuid
 os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://sanctumsure_app:devapp@localhost:5432/sanctumsure_test")
 os.environ.setdefault("DATABASE_OWNER_URL", "postgresql+psycopg://sanctumsure_owner:devowner@localhost:5432/sanctumsure_test")
 os.environ.setdefault("ENVIRONMENT", "test")
+import tempfile  # noqa: E402
+os.environ.setdefault("STORAGE_DIR", tempfile.mkdtemp(prefix="sanctumsure-test-storage-"))
+os.environ.setdefault("LLM_PROVIDER", "none")
 
 import pytest  # noqa: E402
 from sqlalchemy import create_engine, text  # noqa: E402
@@ -131,3 +134,17 @@ def make_denomination(name="Test Denomination"):
         db.add(Membership(user_id=u.id, organisation_id=d.id, role="denomination_admin", cascades=True))
         did = d.id
     return str(did), email
+
+
+def add_member(org_id, role, email=None):
+    """Give a new user a role in an organisation directly (as an accepted invitation would)."""
+    from app.db import system_session
+    from app.models import Membership, User
+    from app.security.passwords import hash_password
+    email = email or unique_email(role)
+    with system_session() as db:
+        u = User(email=email, full_name=role, password_hash=hash_password(PASSWORD))
+        db.add(u)
+        db.flush()
+        db.add(Membership(user_id=u.id, organisation_id=uuid.UUID(str(org_id)), role=role))
+    return email

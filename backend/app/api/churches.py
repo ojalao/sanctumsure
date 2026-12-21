@@ -15,7 +15,7 @@ from app.models import ChurchProfile, FinancialYear, Organisation, OrgType, Regi
 from app.security.rbac import P
 from app.services import audit
 from app.services.access import require
-from app.services.church import ONBOARDING_STEPS, answers_from_profile, current_assessment, dashboard, missing_fields
+from app.services.church import ONBOARDING_STEPS, answers_from_profile, dashboard, missing_fields
 from app.services.rules import RuleSetNotFound, accounts_key_for, active_rule_set, as_rule_values
 
 router = APIRouter(prefix="/api/churches", tags=["churches"])
@@ -208,12 +208,24 @@ def upsert_financial_year(org_id: uuid.UUID, body: FinancialYearIn, request: Req
         db.add(fy)
     for k in ("gross_income", "total_expenditure", "gross_assets"):
         setattr(fy, k, getattr(body, k))
+    fy.source = "self_declared"  # typed in by a person, not taken from verified accounts
     db.flush()
     audit.record(db, action="financial_year.saved", entity_type="financial_year", entity_id=fy.id,
                  organisation_id=org.id, actor_user_id=user.id,
                  after={"year_end": body.year_end.isoformat(), "gross_income": str(body.gross_income)},
                  ip=client_ip(request))
     return {"id": str(fy.id), "year_end": fy.year_end.isoformat(), "source": fy.source}
+
+
+@router.get("/{org_id}/financial-years")
+def list_financial_years(org_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(current_user)) -> list[dict]:
+    org, _ = _church(db, user, org_id, P.finance_view)
+    rows = db.scalars(select(FinancialYear).where(FinancialYear.organisation_id == org.id)
+                      .order_by(FinancialYear.year_end.desc())).all()
+    num = lambda v: float(v) if v is not None else None  # noqa: E731
+    return [{"id": str(f.id), "year_end": f.year_end.isoformat(), "gross_income": num(f.gross_income),
+             "total_expenditure": num(f.total_expenditure), "gross_assets": num(f.gross_assets), "source": f.source}
+            for f in rows]
 
 
 # ---------------- Trustees (Phase 1 basics; declarations in Phase 3) ----------------
