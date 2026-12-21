@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { GovDocUpload } from "@/components/GovDocUpload";
 import { Alert, Field, Loading } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -111,7 +112,7 @@ export default function Onboarding() {
       <Field id="fym" label="Financial year end: month"><select id="fym" className="input" value={v("financial_year_end_month")} onChange={(e) => set("financial_year_end_month", e.target.value ? Number(e.target.value) : "")}><option value="">Select…</option>{["January","February","March","April","May","June","July","August","September","October","November","December"].map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select></Field>
     </div>),
     8: <Field id="nt" label="How many trustees does the church have?" hint="Trustees are the people responsible for running the charity, sometimes called deacons, elders or the church council."><input id="nt" className="input max-w-[8rem]" inputMode="numeric" value={v("number_of_trustees")} onChange={(e) => set("number_of_trustees", e.target.value ? Number(e.target.value) : "")} /></Field>,
-    9: <Alert kind="info">Document upload arrives in Phase 2 of the build. For now, gather your constitution or trust deed, the last three years of accounts, and your safeguarding policy. You can continue without uploading.</Alert>,
+    9: <GovDocUpload churchId={id} />,
     10: (<div className="space-y-3">
       <p className="text-sm">Invite other church representatives, such as trustees, the treasurer or secretary. Each person gets their own login.</p>
       <div className="grid gap-3 sm:grid-cols-3">

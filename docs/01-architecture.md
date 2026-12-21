@@ -51,7 +51,7 @@ of value and risk is:
 | Backend API | Python 3.12+ FastAPI, SQLAlchemy 2, Pydantic v2 | Python is the natural home for OCR/AI/document parsing; one language for API and workers. |
 | Database | PostgreSQL 16 with Row-Level Security | Database-level tenant isolation, JSONB for extraction payloads, effective-dated rules. |
 | Migrations | Alembic | Versioned schema plus RLS policies in migrations. |
-| Background jobs | Redis + RQ/Celery workers (Phase 2) | Queue-based document processing, reminders, monitoring. |
+| Background jobs | PostgreSQL queue (`FOR UPDATE SKIP LOCKED`) with `python -m app.worker` (Phase 2); move to Redis-backed queue if volume needs it | Queue-based document processing, reminders, monitoring. One less moving part at launch. |
 | Object storage | S3-compatible (AWS S3 / MinIO in dev), SSE-KMS, versioning on | Signed, time-limited URLs only. |
 | Malware scanning | ClamAV sidecar (dev) / cloud AV (prod) | Files are quarantined until clean. |
 | OCR | Tesseract (dev) / AWS Textract or Azure Document Intelligence (prod) behind an interface | Vendor-neutral. |

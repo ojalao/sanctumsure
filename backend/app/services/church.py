@@ -5,8 +5,9 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.engines.compliance import annual_duties, filing_deadline
-from app.models import AuditLog, ChurchProfile, FinancialYear, Notification, Organisation, RegistrationAssessment, Trustee, User
+from app.engines.compliance import filing_deadline
+from app.models import AuditLog, ChurchProfile, FinancialYear, Organisation, RegistrationAssessment, Trustee, User
+from app.services.documents import key_document_status
 from app.services.rules import RuleSetNotFound, accounts_key_for, active_rule_set
 
 ONBOARDING_STEPS = [
@@ -103,8 +104,18 @@ def dashboard(db: Session, org: Organisation, today: date | None = None) -> dict
     items.append({"key": "trustees", "label": "Trustee information", "status": tr,
                   "detail": f"{len(trustees)} recorded, {confirmed} confirmed" + (f" (expected {expected})" if expected else "")})
 
-    items.append({"key": "documents", "label": "Documents", "status": "not_started",
-                  "detail": "Document upload and AI extraction arrive in Phase 2"})
+    keys = key_document_status(db, org.id)
+    verified = sum(k["status"] == "verified" for k in keys)
+    held = sum(k["status"] != "missing" for k in keys)
+    if verified == len(keys):
+        ds = "done"
+    elif held:
+        ds = "waiting"
+    else:
+        ds = "outstanding" if p.onboarding_completed_at else "not_started"
+    items.append({"key": "documents", "label": "Key documents", "status": ds,
+                  "detail": f"{verified} of {len(keys)} verified" + (f", {held - verified} awaiting review" if held > verified else ""),
+                  "missing": [k["label"] for k in keys if k["status"] == "missing"]})
     reg_status = p.registration_status
     items.append({"key": "application", "label": "Registration application",
                   "status": "done" if reg_status == "registered" else "not_started",

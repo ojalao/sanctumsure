@@ -9,7 +9,7 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [{
-      source: "/:path*",
+      source: "/((?!api/files/).*)",  // signed file links set their own headers so PDFs can preview in the app
       headers: [
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "X-Frame-Options", value: "DENY" },

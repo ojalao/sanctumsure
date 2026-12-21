@@ -20,6 +20,8 @@ jobs:
           psql -h localhost -U postgres -c "CREATE ROLE sanctumsure_app LOGIN PASSWORD 'devapp';"
           psql -h localhost -U postgres -c "CREATE DATABASE sanctumsure_test OWNER sanctumsure_owner;"
           psql -h localhost -U postgres -d sanctumsure_test -c "CREATE EXTENSION citext; CREATE EXTENSION pgcrypto;"
+      - name: Document tools (OCR, type sniffing)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng libmagic1
       - run: pip install -r backend/requirements-dev.txt
       - run: pytest -q
         working-directory: backend

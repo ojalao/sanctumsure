@@ -1,4 +1,4 @@
-# Security and data protection (Phase 1 state)
+# Security and data protection (Phase 2 state)
 
 ## Controls implemented
 
@@ -18,10 +18,42 @@
 - **Headers:** nosniff, frame deny, referrer policy, no-store; HSTS in production; API docs disabled in production.
 - **Secrets:** environment variables only; production refuses the default JWT secret; nothing sensitive in the frontend.
 
+### Documents (Phase 2)
+
+- **Intake:** extension allowlist checked against the sniffed content type; 25 MB per file; ZIPs expanded one
+  level only, with limits on entries, total size and compression ratio, and no encrypted or nested archives.
+- **Scanning:** every file (including each file inside a ZIP) is scanned before it is stored or read.
+  Production refuses to start unless `SCANNER=clamav`. Files with macros, PDF scripts, launch actions or
+  embedded files are refused. Blocked uploads are audited and never stored.
+- **Storage:** originals are encrypted at rest (AES-256-GCM locally, SSE-KMS on S3) under per-organisation
+  key prefixes. Production refuses the default storage key.
+- **Access:** downloads use HMAC-signed links that expire after 5 minutes and are bound to one user; the
+  link is re-checked against RLS and role on use. Downloads are served as attachments with a sandboxing CSP;
+  PDFs are previewed as server-rendered page images so document scripts never run in the browser.
+- **Confidentiality levels:** internal, confidential and restricted, mapped to role permissions. Personal
+  values extracted from documents (attendees, trustees, safeguarding lead) are hidden from users who
+  cannot review documents.
+- **Parsing:** documents are parsed, never executed. Legacy Office files are converted by LibreOffice in a
+  throwaway profile and directory with a timeout.
+
+### AI processing
+
+- Off by default. It needs both a platform-level provider (`LLM_PROVIDER=anthropic`) and a church
+  administrator's opt-in for that church; the change is audited.
+- Only text with bank details, NI numbers, email addresses, phone numbers, dates of birth and postcodes
+  removed is sent. The provider is used through its API under commercial terms that do not train on
+  customer content; confirm the data-processing addendum and UK/EU transfer terms before enabling it.
+- Every call is recorded in `ai_processing_logs` (provider, model, characters sent, redaction counts,
+  outcome; no content). The log is append-only for the app role.
+- The AI must quote its source for every value; quotes not found in the document are flagged and
+  marked low confidence. Nothing the AI finds changes church records until a person confirms it.
+- Providers sit behind an interface (`app/documents/ai.py`), so another vendor can be added without
+  changing the pipeline.
+
 ## Before production (tracked in the progress register)
 
 httpOnly cookie sessions, Redis rate limiting, KMS-encrypted MFA secrets, enforced admin MFA, WAF,
-encrypted backups with restore drills, dependency and container scanning gates, penetration test.
+encrypted backups with restore drills, ClamAV with signature updates on every worker, S3 bucket policy and object versioning, dependency and container scanning gates, penetration test.
 
 ## Data protection notes
 

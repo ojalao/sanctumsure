@@ -1,7 +1,6 @@
 import Link from "next/link";
 
 const FEATURES: Record<string, { title: string; phase: string; text: string }> = {
-  documents: { title: "Documents", phase: "Phase 2", text: "Secure upload of constitutions, accounts and policies in common formats, malware scanning, OCR, AI classification and extraction with mandatory human verification." },
   governance: { title: "Governance and safeguarding", phase: "Phase 3 and 5", text: "Policies, policy reviews, safeguarding lead and training dates, conflicts of interest, risk register and insurance records." },
   reports: { title: "Reports", phase: "Phase 4", text: "Registration readiness, missing documents, trustee register and denominational reports with PDF, Excel and CSV export." },
   notifications: { title: "Notifications", phase: "Phase 5", text: "Email and in-app reminders for deadlines, reviews and outstanding tasks, with configurable templates and recipients." },
