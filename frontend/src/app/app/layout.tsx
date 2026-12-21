@@ -27,6 +27,8 @@ function Shell({ children }: { children: React.ReactNode }) {
     { href: denoms[0] ? `/app/denominations/${denoms[0].organisation_id}` : "/app/coming/reports", label: "Reports", show: true },
     { href: "/app/notifications", label: "Notifications", show: true },
     { href: c ? `${c}/team` : "/app/rules", label: "Administration", show: true },
+    { href: "/app/assistant", label: "Ask about charity rules", show: true },
+    { href: "/app/regulatory", label: "Regulatory updates", show: platform.some((m) => ["regulatory_admin", "platform_super_admin", "platform_support_admin"].includes(m.role)) },
     { href: "/app/rules", label: "Regulatory rules", show: true },
     { href: "/app/coming/help", label: "Help and Support", show: true },
   ];

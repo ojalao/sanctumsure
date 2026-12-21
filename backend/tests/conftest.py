@@ -33,6 +33,8 @@ def database():
     with system_session() as db:
         seed_platform(db)
         seed_rules(db)
+        from app.services.regulatory import seed_knowledge
+        seed_knowledge(db)
     yield
 
 

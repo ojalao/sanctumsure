@@ -2,11 +2,12 @@
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.engines.compliance import filing_deadline
-from app.models import AuditLog, ChurchProfile, RegistrationApplication, FinancialYear, Organisation, RegistrationAssessment, Trustee, User
+from app.models import (AuditLog, ChurchProfile, FinancialYear, Organisation, RegistrationApplication,
+                        RegistrationAssessment, RegulatoryReviewFlag, Trustee, User)
 from app.services.documents import key_document_status
 from app.services.rules import RuleSetNotFound, accounts_key_for, active_rule_set
 
@@ -194,6 +195,8 @@ def dashboard(db: Session, org: Organisation, today: date | None = None) -> dict
         "items": items,
         "outstanding_information": missing,
         "upcoming_deadlines": sorted(deadlines, key=lambda d: d["due"]),
+        "regulatory_flags_open": db.scalar(select(func.count()).select_from(RegulatoryReviewFlag).where(
+            RegulatoryReviewFlag.organisation_id == org.id, RegulatoryReviewFlag.status == "open")) or 0,
         "recent_activity": [{"at": x.created_at.isoformat(), "action": x.action,
                              "actor": actor_names.get(x.actor_user_id, "System")} for x in activity],
     }

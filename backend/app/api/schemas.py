@@ -181,3 +181,4 @@ class RuleSetProposalIn(BaseModel):
     effective_to: date | None = None
     change_summary: str = Field(min_length=10)
     rules: list[dict]
+    source_update_id: uuid.UUID | None = None

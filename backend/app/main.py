@@ -1,7 +1,7 @@
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import auth, churches, compliance, denominations, documents, governance, notifications, orgs, registration, rules
+from app.api import auth, churches, compliance, denominations, documents, governance, notifications, orgs, regulatory, registration, rules
 from app.config import get_settings
 from app.security.rbac import ROLE_LABELS
 
@@ -26,7 +26,7 @@ async def security_headers(request: Request, call_next):  # noqa: ANN001
 
 
 for r in (auth.router, orgs.router, churches.router, denominations.router, denominations.imports_router, rules.router, documents.router, registration.router,
-          compliance.router, governance.router, notifications.router):
+          compliance.router, governance.router, notifications.router, regulatory.router):
     app.include_router(r)
 
 

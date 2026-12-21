@@ -13,10 +13,12 @@ The product name is configuration (`PRODUCT_NAME`, `NEXT_PUBLIC_PRODUCT_NAME`).
 
 ## Status
 
-Phases 1 to 5 are built and tested: foundation, document intelligence, registration,
-the denomination portal, and annual compliance with governance, reminders and notifications.
-Run `python -m app.worker` beside the API to process uploads in the background and send
-reminders hourly (or run `python -m app.services.reminders` daily from a scheduler). See [docs/02-progress-register.md](docs/02-progress-register.md).
+Phases 1 to 6 are built and tested: foundation, document intelligence, registration,
+the denomination portal, annual compliance with governance, reminders and notifications, and
+the regulatory assistant with its knowledge base and source monitoring.
+Run `python -m app.worker` beside the API to process uploads in the background, send
+reminders hourly (or run `python -m app.services.reminders` daily from a scheduler) and, with
+`REGULATORY_MONITOR_ENABLED=true`, check monitored GOV.UK pages for changes once a day. See [docs/02-progress-register.md](docs/02-progress-register.md).
 
 ## Repository layout
 
@@ -69,6 +71,11 @@ Documents are always read with SanctumSure's built-in rules. To add Claude as we
 `LLM_PROVIDER=anthropic` and provide credentials on the server (`ant auth login` or
 `ANTHROPIC_API_KEY`), then a church administrator turns on "AI reading" for their church.
 Requests use `claude-opus-5-5` with structured output and server-side fallbacks on refusal enabled.
+
+The same setting turns on AI answers in "Ask about charity rules". Without it, the assistant
+shows the most relevant knowledge-base entries instead. Either way, answers only use
+SanctumSure's reviewed summaries of official sources and the active rules, every paragraph
+links to its source, and personal details are removed from questions before they are sent.
 
 ### Sample church register
 

@@ -13,6 +13,7 @@ type Dash = {
   progress_percent: number; items: DashItem[]; outstanding_information: string[];
   upcoming_deadlines: { title: string; due: string; days: number; status: Light }[];
   recent_activity: { at: string; action: string; actor: string }[];
+  regulatory_flags_open: number;
 };
 
 const LINKS: Record<string, string> = { onboarding: "onboarding", eligibility: "eligibility", trustees: "trustees", documents: "documents", annual_compliance: "compliance", application: "application" };
@@ -31,7 +32,7 @@ const ACTION: Record<string, string> = {
   "invitation.created": "Person invited", "invitation.accepted": "Invitation accepted", "membership.updated": "Access changed", "financial_year.saved": "Financial year saved",
   "document.uploaded": "Document uploaded", "document.downloaded": "Document opened or downloaded", "document.link_issued": "Secure document link issued", "document.updated": "Document details changed", "document.archived": "Document archived", "document.reprocess": "Document read again", "document.rejected": "Upload not accepted", "church.ai_extraction_setting": "AI reading setting changed", "document.version_added": "New version of a document uploaded", "document.verified": "Document checked and verified",
   "document.blocked_by_scan": "Upload blocked by the security scan", "extraction.field.confirmed": "Extracted value confirmed", "extraction.field.corrected": "Extracted value corrected",
-  "extraction.field.rejected": "Extracted value rejected", "finance.updated_from_document": "Finances updated from verified accounts", "church.profile.updated_from_document": "Church details updated from a verified document",
+  "regulatory_flag.reviewed": "Guidance update checked", "extraction.field.rejected": "Extracted value rejected", "finance.updated_from_document": "Finances updated from verified accounts", "church.profile.updated_from_document": "Church details updated from a verified document",
 };
 const fmt = (d: string) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
@@ -51,6 +52,10 @@ export default function ChurchDashboard() {
         </div>
         {d.church.is_demo && <span className="rounded bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">Demonstration data</span>}
       </div>
+
+      {d.regulatory_flags_open > 0 && (
+        <Alert kind="warning">Official guidance has changed in a way that may affect your records. <Link className="font-semibold underline" href={`/app/churches/${id}/regulatory`}>{d.regulatory_flags_open === 1 ? "1 update to check" : `${d.regulatory_flags_open} updates to check`}</Link></Alert>
+      )}
 
       <section className="card space-y-3" aria-labelledby="prog">
         <div className="flex items-center justify-between"><h2 id="prog" className="h2">Registration progress</h2><span className="text-2xl font-bold text-navy-900">{d.progress_percent}%</span></div>

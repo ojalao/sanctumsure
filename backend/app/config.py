@@ -42,6 +42,10 @@ class Settings(BaseSettings):
     llm_provider: str = "none"                # none | anthropic
     llm_model: str = "claude-opus-5-5"
     file_url_seconds: int = 300
+    # Phase 6: the worker checks monitored GOV.UK sources this often when enabled.
+    # The host www.gov.uk must be reachable from the worker.
+    regulatory_monitor_enabled: bool = False
+    regulatory_monitor_interval_seconds: int = 86400
 
     require_mfa_for_admins: bool = False  # set True in production
     cors_origins: str = "http://localhost:3000"

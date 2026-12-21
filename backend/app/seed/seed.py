@@ -13,6 +13,7 @@ from app.models import (ChurchProfile, FinancialYear, Membership, Organisation, 
                         RegulatoryRuleSet, Trustee, User)
 from app.security.passwords import hash_password
 from app.seed.rules import ALL_RULE_SETS
+from app.services.regulatory import seed_knowledge
 
 DEMO_PASSWORD = "Demo-Password-2026!"
 
@@ -128,9 +129,10 @@ def main() -> None:
     with system_session() as db:
         root = seed_platform(db)
         n = seed_rules(db)
+        k = seed_knowledge(db)
         if a.demo:
             seed_demo(db, root)
-    print(f"Seeded platform root and {n} new rule sets" + (" plus demo data" if a.demo else ""))
+    print(f"Seeded platform root, {n} new rule sets and {k} knowledge entries" + (" plus demo data" if a.demo else ""))
     if a.demo:
         print(f"Demo users share the password: {DEMO_PASSWORD}")
 
