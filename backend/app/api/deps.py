@@ -32,6 +32,8 @@ def get_principal(creds: HTTPAuthorizationCredentials | None = Depends(bearer)) 
 
 
 def get_db(principal: Principal = Depends(get_principal)) -> Iterator[Session]:
+    """One transaction per request. Always declare it with scope="function" so the commit happens
+    before the response is sent: a client must never see success for a change that was not saved."""
     db = user_session(principal.user_id)
     try:
         yield db
@@ -43,7 +45,7 @@ def get_db(principal: Principal = Depends(get_principal)) -> Iterator[Session]:
         db.close()
 
 
-def current_user(principal: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> User:
+def current_user(principal: Principal = Depends(get_principal), db: Session = Depends(get_db, scope="function")) -> User:
     user = db.get(User, principal.user_id)
     if not user or user.status != UserStatus.active:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Account is not active")

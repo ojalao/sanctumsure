@@ -6,3 +6,5 @@ from app.models.core import (  # noqa: F401
 )
 from app.models.rules import RegulatoryRule, RegulatoryRuleSet  # noqa: F401
 from app.models.documents import CATEGORIES, CONFIDENTIALITY, AIProcessingLog, DocumentExtraction, DocumentRecord, DocumentVersion, ExtractedField  # noqa: F401
+from app.models.registration import (ApplicationApproval, ChurchActivity, NarrativeDraft,  # noqa: F401
+                                     RegistrationApplication, TrusteeDeclaration)

@@ -78,6 +78,7 @@ shown with a "Demonstration data" label.
 | church.admin@demo.sanctumsure.example | Church Administrator, Grace Baptist Church (excepted, £64k) |
 | denomination.admin@demo.sanctumsure.example | Denomination Administrator, Demo Baptist Association (2 regions, 3 churches) |
 | independent.admin@demo.sanctumsure.example | Church Administrator, independent church (onboarding not started) |
+| trustee1@church.example.org … trustee5@church.example.org | Grace Baptist trustees. Invite them from the Trustees page first; in development the invitation link is shown on screen instead of being emailed |
 | platform.admin@demo.sanctumsure.example | Platform Super Administrator |
 | rules.one@ / rules.two@demo.sanctumsure.example | Regulatory Administrators (two needed to approve a rule change) |
 

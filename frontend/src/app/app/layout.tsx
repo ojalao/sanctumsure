@@ -18,7 +18,8 @@ function Shell({ children }: { children: React.ReactNode }) {
   const nav: { href: string; label: string; show: boolean }[] = [
     { href: "/app", label: "Dashboard", show: true },
     { href: "/app/churches", label: "My Churches", show: churches.length > 1 || denoms.length > 0 || platform.length > 0 },
-    { href: c ? `${c}/eligibility` : "/app", label: "Registration", show: !!c },
+    { href: "/app/trustee", label: "My trustee tasks", show: me.memberships.some((m) => m.role === "church_trustee") },
+    { href: c ? `${c}/application` : "/app", label: "Registration", show: !!c },
     { href: c ? `${c}/documents` : "/app", label: "Documents", show: !!c },
     { href: c ? `${c}/trustees` : "/app", label: "Trustees", show: !!c },
     { href: "/app/coming/governance", label: "Governance", show: !!c },

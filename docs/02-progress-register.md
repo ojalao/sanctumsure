@@ -33,6 +33,15 @@ Last updated: 21 December 2026
 | Document repository | 10 categories, metadata, search and filters, versions, replacement, archive and restore, expiry dates with 60-day warning, confidentiality levels (internal / confidential / restricted) with role-based visibility, personal values hidden from users who cannot review | repository and confidentiality tests |
 | Background worker | `python -m app.worker` with `FOR UPDATE SKIP LOCKED`; inline processing for development | worker test |
 | Documents UI | Upload with drag and drop, key-documents checklist, repository table, side-by-side review screen, AI settings and activity log, onboarding step 9 upload, dashboard "Key documents" status | browser run |
+| Trustee portal (Phase 3) | Trustees invited to their own Church Trustee account linked to their record; "My trustee tasks" page; trustees confirm their own details; only the trustee can make their declarations | `test_registration.py` |
+| Trustee declarations | Eligibility (10 statements based on GOV.UK's automatic disqualification reasons, willingness to act, s.60 false-statement warning) and conflicts of interest; insert-only history with template version, typed signature that must match the trustee record, IP; answers hidden unless a person may view private trustee data; the audit log records the outcome only; disqualification answers flag "needs review" and never decide eligibility | declaration test |
+| Church activities | What the church actually does, who benefits, open to the public; the only source for activity and public-benefit wording | journey test |
+| Registration application builder | Sections A–H based on CC21b; pre-filled only from the church profile, person-verified document values and financial years, each answer showing its source; hand-entered answers marked; refresh keeps hand-entered answers; one open application per church | journey test + browser run |
+| Completeness engine | Blocking / warning / note checks for every section, each labelled Legal requirement, Charity Commission requirement or guidance, Denominational requirement, Recommended good practice or SanctumSure check, with source links; blocks under-£5,000 non-CIO and non-England-and-Wales applications | small-income and jurisdiction test |
+| Evidence-bound drafting | Purpose, activities and public-benefit wording built sentence by sentence from recorded facts, each sentence citing its evidence; optional AI rewording is fed only those facts, logged, and any sentence citing evidence it was not given is dropped; refuses to draft without evidence; a person must approve each draft | drafting test |
+| Trustee approval workflow | Majority or all trustees; approval bound to the exact version (revision + SHA-256 of the answers); any later change returns the application to draft; administrators who are not trustees cannot approve; typed name must match | journey test + browser run |
+| Application pack | ZIP with summary PDF, outstanding-matters checklist and submission steps, confidential trustee-details PDF, structured JSON, and verified supporting documents; needs permission to see private trustee data; download audited | journey test + browser run |
+| Manual submission and outcome | SanctumSure never submits. A person records the date and Commission reference after submitting through the Commission's own service (approval required, confirmation tick); "Registered" requires the charity number and an uploaded Commission confirmation; profile status follows | journey test + browser run |
 | Docker Compose, CI workflow, env templates | CI runs backend tests on Postgres, builds frontend, dependency audits | — |
 
 ## Partially completed
@@ -40,7 +49,8 @@ Last updated: 21 December 2026
 | Feature | What is missing |
 |---|---|
 | Notifications | Outbox table holds invitation and reset emails (`dev_held` outside production); no email provider, in-app UI or reminder scheduler yet (Phase 5) |
-| Trustees | No declarations, trustee self-confirmation portal or e-approvals yet (Phase 3) |
+| Trustee declaration form for the Commission | The Commission cannot accept electronic signatures: in-app declarations are for the church's own readiness. The pack tells trustees to sign the Commission's form by hand; SanctumSure does not generate that form |
+| Governance records | Conflicts and safeguarding answers are captured in the application; the separate governance module (policies, reviews, risk register) is Phase 5 |
 | Platform administration | Super admin can see all orgs via cascading role; no admin UI yet (Phase 7) |
 | Support access | Support admins have no tenant access by default; time-limited support grants need a UI and workflow |
 | Accessibility | Built to WCAG 2.2 AA patterns; formal audit with assistive technology not done (Phase 8) |
@@ -48,7 +58,7 @@ Last updated: 21 December 2026
 ## Outstanding (by phase)
 
 - Phase 2 follow-ups: expiry reminder emails (Phase 5 scheduler), bulk re-classification UI, table extraction for multi-column accounts layouts beyond the first figure on a line, Welsh-language documents, live test of the Anthropic provider with a real key, S3 storage test against a real bucket.
-- Phase 3: trustee declarations and approvals, governance records, application builder, completeness engine, evidence-bound AI drafting, application pack, manual-submission recording.
+- Phase 3 follow-ups: email delivery of trustee invitations (outbox only until an email provider is configured); trustee resignation workflow; DOCX export of the pack; live test of AI rewording with a real key.
 - Phase 4: bulk import with AI column mapping and duplicate detection, consolidated report exports.
 - Phase 5: annual compliance workflow, accounts records, annual return preparation, reminder scheduler, policy reviews.
 - Phase 6: regulatory knowledge base, RAG assistant with citations, source monitoring.
@@ -69,10 +79,12 @@ Last updated: 21 December 2026
 10. The Anthropic provider was tested against a mocked client only (no API key in the build environment).
 11. Legacy .doc/.ppt/.ods need LibreOffice on the worker host; without it those files are stored but marked "could not be read".
 
+12. Bank account numbers and sort codes are deliberately not stored. The pack reminds the church to have them ready for the Commission's form.
+
 ## Testing results
 
-- Backend: 90 passed (pytest, real PostgreSQL 16, RLS-restricted role), including 20 Phase 2 document tests.
-- Frontend: production build passes; end-to-end browser script (demo church dashboard, eligibility, onboarding, trustees, compliance, denomination dashboard, fresh sign-up through 12-step onboarding to eligibility, mobile view) passed with no console errors. Phase 2 browser run: upload of six sample documents (DOCX constitution, text and scanned PDF accounts, TXT minutes, PDF policy, PNG certificate), review with confirm/correct/apply, dashboard update, mobile view; no console errors. Screenshots in `docs/screenshots/phase2-*`.
+- Backend: 97 passed (pytest, real PostgreSQL 16, RLS-restricted role), including 20 Phase 2 document tests and 6 Phase 3 registration tests (full Baptist journey from spec section 24, declarations, drafting without evidence, permissions and tenant isolation of the 5 new tables, small-income and jurisdiction blocks, registered-state checks) plus a guard that every request commits before responding.
+- Frontend: production build passes; end-to-end browser script (demo church dashboard, eligibility, onboarding, trustees, compliance, denomination dashboard, fresh sign-up through 12-step onboarding to eligibility, mobile view) passed with no console errors. Phase 2 browser run: upload of six sample documents (DOCX constitution, text and scanned PDF accounts, TXT minutes, PDF policy, PNG certificate), review with confirm/correct/apply, dashboard update, mobile view; no console errors. Screenshots in `docs/screenshots/phase2-*`. Phase 3 browser run on a freshly seeded demo database: invite a trustee from the Trustees page, start the application, edit an answer, add activities, draft and approve the three narratives, the invited trustee accepts, confirms details and makes both declarations (a wrong signature name is rejected), approval requested, three of five trustees approve, pack downloaded (8 files), submission and registration (charity number and uploaded confirmation) recorded, dashboard and mobile view; no console errors other than the deliberate wrong-name rejection. Screenshots in `docs/screenshots/phase3-*`.
 
 ## Outstanding dependencies
 

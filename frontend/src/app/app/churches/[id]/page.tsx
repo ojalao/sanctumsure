@@ -15,8 +15,17 @@ type Dash = {
   recent_activity: { at: string; action: string; actor: string }[];
 };
 
-const LINKS: Record<string, string> = { onboarding: "onboarding", eligibility: "eligibility", trustees: "trustees", documents: "documents", annual_compliance: "compliance" };
+const LINKS: Record<string, string> = { onboarding: "onboarding", eligibility: "eligibility", trustees: "trustees", documents: "documents", annual_compliance: "compliance", application: "application" };
 const ACTION: Record<string, string> = {
+  "activity.added": "Church activity added", "activity.updated": "Church activity changed", "activity.removed": "Church activity removed",
+  "trustee.invited": "Trustee invited to their account", "trustee.details_confirmed": "Trustee confirmed their details",
+  "trustee.declaration.eligibility": "Trustee eligibility declaration made", "trustee.declaration.conflicts_of_interest": "Trustee conflicts of interest declaration made",
+  "application.started": "Registration application started", "application.answers_saved": "Application answers changed", "application.refreshed": "Application refreshed from records",
+  "application.draft_created": "Application wording drafted", "application.draft_edited": "Application wording edited", "application.draft_approved": "Application wording approved",
+  "application.approval_rule": "Approval rule changed", "application.approval_requested": "Trustees asked to approve the application", "application.returned_to_draft": "Application returned to draft after a change",
+  "application.approved": "A trustee approved the application", "application.changes_requested": "A trustee asked for changes", "application.approved_by_trustees": "Application approved by the trustees", "application.pack_downloaded": "Application pack downloaded",
+  "application.submission_recorded": "Submission to the Charity Commission recorded", "application.outcome.registered": "Registration confirmed by the Charity Commission",
+  "application.outcome.refused": "Refusal recorded", "application.outcome.withdrawn": "Application withdrawn",
   "church.created": "Church workspace created", "church.profile_updated": "Church details updated", "church.onboarding_completed": "Onboarding completed",
   "assessment.run": "Eligibility assessment run", "assessment.overridden": "Assessment reviewed by a professional", "trustee.added": "Trustee added",
   "invitation.created": "Person invited", "invitation.accepted": "Invitation accepted", "membership.updated": "Access changed", "financial_year.saved": "Financial year saved",

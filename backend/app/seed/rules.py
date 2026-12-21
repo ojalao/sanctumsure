@@ -14,6 +14,8 @@ SI_2021_55 = ("Charities (Exception from Registration) (Amendment) Regulations 2
               "https://www.legislation.gov.uk/uksi/2021/55")
 EXCEPTED = ("Charity Commission guidance: Excepted charities",
             "https://www.gov.uk/government/publications/excepted-charities/excepted-charities--2")
+CC30 = ("Charity Commission guidance: Finding and appointing new trustees (CC30), on minimum numbers set by the governing document",
+        "https://www.gov.uk/government/publications/finding-new-trustees-cc30/finding-new-trustees")
 CC21B = ("Charity Commission guidance: How to register a charity (CC21b)",
          "https://www.gov.uk/how-to-register-your-charity-cc21b")
 CA2011_S1 = ("Charities Act 2011, sections 1 to 4 (meaning of charity and charitable purposes)",
@@ -99,7 +101,7 @@ REGISTRATION_V1 = {
         r("small_charity_voluntary_registration", "exceptional_circumstances", "Small non-CIO charities under £5,000 may apply, but the Commission only considers this in exceptional circumstances.", GUIDANCE, CC21B),
         r("cio_must_register", True, "A CIO must register whatever its income; it only exists once registered.", LEGAL, CC21B),
         r("governing_document_required", True, "A registration application must include the charity's governing document.", GUIDANCE, CC21B),
-        r("recommended_minimum_trustees", 3, "The Commission recommends at least three trustees.", "good_practice", CC21B,
+        r("recommended_minimum_trustees", 3, "Having at least three trustees is widely recommended good practice; it is not a legal or Charity Commission requirement. Check the governing document, which may set a minimum.", "good_practice", CC30,
           "Good practice recommendation, not a legal requirement for unincorporated charities."),
     ],
 }

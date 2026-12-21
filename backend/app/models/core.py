@@ -1,7 +1,7 @@
 """Identity, organisation hierarchy, access and audit."""
 import enum
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 
 from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import CITEXT, INET, JSONB, UUID
@@ -101,6 +101,7 @@ class Invitation(TimestampMixin, Base):
     invited_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     access_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    trustee_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("trustees.id", ondelete="SET NULL"))  # links the account to a trustee record
     accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -154,7 +155,9 @@ class Notification(Base):
     body: Mapped[str] = mapped_column(Text, nullable=False)
     link: Mapped[str | None] = mapped_column(String(300))
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    # Set in Python so inserts need no RETURNING: a notification for another user is not readable by the sender (RLS).
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC),
+                                                 server_default=func.now(), nullable=False)
 
 
 class OutboxMessage(Base):

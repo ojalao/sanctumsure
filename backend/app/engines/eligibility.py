@@ -134,7 +134,7 @@ def assess(answers: dict[str, Any], rules: dict[str, RuleValue], on: date) -> As
                      "denominational property trustees). Check whether any property is held by a separate "
                      "charity; professional review is recommended.")
     if int(answers.get("number_of_trustees") or 0) and int(answers["number_of_trustees"]) < int(ctx.get("recommended_minimum_trustees")):
-        flags.append("The Charity Commission recommends at least three trustees.")
+        flags.append("Fewer than three trustees: having at least three is widely recommended good practice. Check the governing document, which may set a minimum.")
         flag_keys.append("recommended_minimum_trustees")
 
     # 1. Jurisdiction

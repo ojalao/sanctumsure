@@ -4,7 +4,7 @@ import { Alert, Field, Loading, StatusBadge } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
 import { useChurchId } from "@/lib/useChurchId";
 
-type Trustee = { id: string; full_name: string; email: string | null; trustee_role: string | null; appointment_date: string | null; country_of_residence: string | null; details_confirmed_at: string | null; date_of_birth?: string | null; home_address?: string | null };
+type Trustee = { id: string; full_name: string; email: string | null; trustee_role: string | null; appointment_date: string | null; country_of_residence: string | null; details_confirmed_at: string | null; has_account?: boolean; date_of_birth?: string | null; home_address?: string | null };
 const EMPTY = { full_name: "", email: "", trustee_role: "Trustee", appointment_date: "", date_of_birth: "", home_address: "", country_of_residence: "United Kingdom" };
 
 export default function Trustees() {
@@ -12,6 +12,7 @@ export default function Trustees() {
   const [rows, setRows] = useState<Trustee[] | null>(null);
   const [f, setF] = useState(EMPTY);
   const [err, setErr] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
   const load = () => api<Trustee[]>(`/api/churches/${id}/trustees`).then(setRows).catch((e) => setErr(errorText(e)));
   useEffect(() => { load(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   async function add(e: React.FormEvent) {
@@ -19,19 +20,27 @@ export default function Trustees() {
     try { await api(`/api/churches/${id}/trustees`, { body: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v || null])) }); setF(EMPTY); load(); }
     catch (e) { setErr(errorText(e)); }
   }
+  async function invite(t: Trustee) {
+    setErr(null); setMsg(null);
+    try {
+      const r = await api<{ email: string; dev_token?: string }>(`/api/churches/${id}/trustees/${t.id}/invite`, { method: "POST" });
+      setMsg(`Invitation sent to ${r.email}. ${t.full_name} can then confirm their details, make their declarations and approve the application.` + (r.dev_token ? ` (Demo environment: no email is sent. Invitation link: /accept-invite?token=${r.dev_token})` : ""));
+    } catch (e) { setErr(errorText(e)); }
+  }
   if (!rows) return <Loading />;
   const canPrivate = rows.some((r) => "home_address" in r);
   return (
     <div className="space-y-6">
-      <div><h1 className="h1">Trustees</h1><p className="mt-1 max-w-3xl text-sm text-slate-700">The Charity Commission asks for each trustee&apos;s name, date of birth and address when you register. Dates of birth and home addresses are private: only people with permission can see them, and they never appear in reports. Trustee declarations and electronic approvals arrive in Phase 3.</p></div>
+      <div><h1 className="h1">Trustees</h1><p className="mt-1 max-w-3xl text-sm text-slate-700">The Charity Commission asks for each trustee&apos;s name, date of birth and address when you register. Dates of birth and home addresses are private: only people with permission can see them, and they never appear in reports. Invite each trustee to their own account so they can confirm their details, make their declarations and approve the registration application themselves.</p></div>
       {err && <Alert kind="error">{err}</Alert>}
+      {msg && <Alert kind="success">{msg}</Alert>}
       <div className="overflow-x-auto rounded-xl border border-navy-100 bg-white">
         <table className="w-full text-left text-sm">
           <caption className="sr-only">Trustee register</caption>
-          <thead className="bg-navy-50 text-navy-900"><tr><th className="p-3">Name</th><th className="p-3">Role</th><th className="p-3">Appointed</th><th className="p-3">Lives in</th>{canPrivate && <th className="p-3">Date of birth (private)</th>}<th className="p-3">Status</th></tr></thead>
+          <thead className="bg-navy-50 text-navy-900"><tr><th className="p-3">Name</th><th className="p-3">Role</th><th className="p-3">Appointed</th><th className="p-3">Lives in</th>{canPrivate && <th className="p-3">Date of birth (private)</th>}<th className="p-3">Status</th><th className="p-3">Account</th></tr></thead>
           <tbody>{rows.map((t) => (
-            <tr key={t.id} className="border-t border-navy-100"><td className="p-3 font-medium">{t.full_name}<br /><span className="text-xs text-slate-600">{t.email}</span></td><td className="p-3">{t.trustee_role}</td><td className="p-3">{t.appointment_date ?? "Not recorded"}</td><td className="p-3">{t.country_of_residence ?? "Not recorded"}</td>{canPrivate && <td className="p-3">{t.date_of_birth ?? "Not recorded"}</td>}<td className="p-3"><StatusBadge light={t.details_confirmed_at ? "green" : "amber"} text={t.details_confirmed_at ? "Confirmed by trustee" : "Awaiting trustee confirmation"} /></td></tr>
-          ))}{rows.length === 0 && <tr><td className="p-3" colSpan={6}>No trustees recorded yet.</td></tr>}</tbody>
+            <tr key={t.id} className="border-t border-navy-100"><td className="p-3 font-medium">{t.full_name}<br /><span className="text-xs text-slate-600">{t.email}</span></td><td className="p-3">{t.trustee_role}</td><td className="p-3">{t.appointment_date ?? "Not recorded"}</td><td className="p-3">{t.country_of_residence ?? "Not recorded"}</td>{canPrivate && <td className="p-3">{t.date_of_birth ?? "Not recorded"}</td>}<td className="p-3"><StatusBadge light={t.details_confirmed_at ? "green" : "amber"} text={t.details_confirmed_at ? "Confirmed by trustee" : "Awaiting trustee confirmation"} /></td><td className="p-3">{t.has_account ? "Has an account" : t.email ? <button className="text-sm underline" onClick={() => invite(t)} aria-label={`Invite ${t.full_name}`}>Invite</button> : <span className="text-xs text-slate-600">Add an email to invite</span>}</td></tr>
+          ))}{rows.length === 0 && <tr><td className="p-3" colSpan={7}>No trustees recorded yet.</td></tr>}</tbody>
         </table>
       </div>
       <form onSubmit={add} className="card grid gap-4 sm:grid-cols-2">

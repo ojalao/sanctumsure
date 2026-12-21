@@ -19,7 +19,7 @@ router = APIRouter(prefix="/api/orgs", tags=["organisations"])
 
 
 @router.get("", response_model=list[OrgOut])
-def list_orgs(type: OrgType | None = None, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def list_orgs(type: OrgType | None = None, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)):
     """All organisations the user can see (RLS decides), optionally filtered by type."""
     q = select(Organisation).order_by(Organisation.path)
     if type:
@@ -28,20 +28,20 @@ def list_orgs(type: OrgType | None = None, db: Session = Depends(get_db), user: 
 
 
 @router.get("/{org_id}", response_model=OrgOut)
-def get_org(org_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def get_org(org_id: uuid.UUID, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)):
     org, _ = require(db, user.id, org_id, P.org_view)
     return org
 
 
 @router.get("/{org_id}/children", response_model=list[OrgOut])
-def children(org_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def children(org_id: uuid.UUID, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)):
     org, _ = require(db, user.id, org_id, P.org_view)
     return db.scalars(select(Organisation).where(Organisation.path.like(org.path + "%"), Organisation.id != org.id)
                       .order_by(Organisation.path)).all()
 
 
 @router.post("/{org_id}/children", response_model=OrgOut, status_code=201)
-def create_child(org_id: uuid.UUID, body: OrgCreateIn, request: Request, db: Session = Depends(get_db),
+def create_child(org_id: uuid.UUID, body: OrgCreateIn, request: Request, db: Session = Depends(get_db, scope="function"),
                  user: User = Depends(current_user)):
     parent, _ = require(db, user.id, org_id, P.org_create_child)
     child_type = OrgType(body.type)
@@ -62,7 +62,7 @@ def create_child(org_id: uuid.UUID, body: OrgCreateIn, request: Request, db: Ses
 
 
 @router.get("/{org_id}/members", response_model=list[MemberOut])
-def members(org_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def members(org_id: uuid.UUID, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)):
     require(db, user.id, org_id, P.users_view)
     rows = db.execute(select(Membership, User).join(User, User.id == Membership.user_id)
                       .where(Membership.organisation_id == org_id).order_by(User.full_name)).all()
@@ -79,7 +79,7 @@ def _check_grant(actor_roles: set[Role], role: Role) -> None:
 
 
 @router.post("/{org_id}/invitations", status_code=201)
-def invite(org_id: uuid.UUID, body: InviteIn, request: Request, db: Session = Depends(get_db),
+def invite(org_id: uuid.UUID, body: InviteIn, request: Request, db: Session = Depends(get_db, scope="function"),
            user: User = Depends(current_user)) -> dict:
     org, roles = require(db, user.id, org_id, P.users_manage)
     try:
@@ -109,7 +109,7 @@ def invite(org_id: uuid.UUID, body: InviteIn, request: Request, db: Session = De
 
 @router.patch("/{org_id}/members/{membership_id}", response_model=MemberOut)
 def update_member(org_id: uuid.UUID, membership_id: uuid.UUID, body: MembershipPatchIn, request: Request,
-                  db: Session = Depends(get_db), user: User = Depends(current_user)):
+                  db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)):
     _, roles = require(db, user.id, org_id, P.users_manage)
     m = db.get(Membership, membership_id)
     if not m or m.organisation_id != org_id:
@@ -134,7 +134,7 @@ def update_member(org_id: uuid.UUID, membership_id: uuid.UUID, body: MembershipP
 
 
 @router.get("/{org_id}/audit")
-def audit_trail(org_id: uuid.UUID, limit: int = 100, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def audit_trail(org_id: uuid.UUID, limit: int = 100, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)):
     require(db, user.id, org_id, P.audit_view)
     rows = db.scalars(select(AuditLog).where(AuditLog.organisation_id == org_id)
                       .order_by(AuditLog.created_at.desc()).limit(min(limit, 500))).all()
@@ -145,7 +145,7 @@ def audit_trail(org_id: uuid.UUID, limit: int = 100, db: Session = Depends(get_d
 
 
 @router.get("/{org_id}/members/{user_id}/logins")
-def login_history(org_id: uuid.UUID, user_id: uuid.UUID, db: Session = Depends(get_db),
+def login_history(org_id: uuid.UUID, user_id: uuid.UUID, db: Session = Depends(get_db, scope="function"),
                   user: User = Depends(current_user)):
     require(db, user.id, org_id, P.users_manage)
     if not db.scalars(select(Membership).where(Membership.organisation_id == org_id, Membership.user_id == user_id)).first():
@@ -157,7 +157,7 @@ def login_history(org_id: uuid.UUID, user_id: uuid.UUID, db: Session = Depends(g
 
 
 @router.get("/{org_id}/my-permissions")
-def my_permissions(org_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+def my_permissions(org_id: uuid.UUID, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)) -> dict:
     from app.security.rbac import permissions_for
     org = db.get(Organisation, org_id)
     if not org:

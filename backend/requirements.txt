@@ -28,3 +28,4 @@ pillow-heif>=0.18
 pytesseract>=0.3.13
 python-magic>=0.4.27
 anthropic>=0.70
+reportlab>=4

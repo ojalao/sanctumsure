@@ -12,7 +12,7 @@ from app.api.schemas import (AcceptInviteIn, CodeIn, LoginIn, MeOut, MembershipO
                              PasswordResetConfirmIn, PasswordResetRequestIn, RefreshIn, SignupIn, TokenOut)
 from app.config import get_settings
 from app.db import system_session
-from app.models import (ChurchProfile, Invitation, LoginEvent, Membership, Organisation, OrgType, OutboxMessage,
+from app.models import (ChurchProfile, Invitation, Trustee, LoginEvent, Membership, Organisation, OrgType, OutboxMessage,
                         RefreshToken, User, UserStatus)
 from app.security.passwords import hash_password, new_token, token_digest, validate_password_strength, verify_password
 from app.security.ratelimit import limiter
@@ -140,13 +140,13 @@ def refresh(body: RefreshIn) -> TokenOut:
 
 
 @router.post("/logout", status_code=204)
-def logout(body: RefreshIn, db: Session = Depends(get_db), principal: Principal = Depends(get_principal)) -> None:
+def logout(body: RefreshIn, db: Session = Depends(get_db, scope="function"), principal: Principal = Depends(get_principal)) -> None:
     db.execute(update(RefreshToken).where(RefreshToken.token_hash == token_digest(body.refresh_token),
                                           RefreshToken.user_id == principal.user_id).values(revoked_at=datetime.now(UTC)))
 
 
 @router.get("/me", response_model=MeOut)
-def me(user: User = Depends(current_user), db: Session = Depends(get_db)) -> MeOut:
+def me(user: User = Depends(current_user), db: Session = Depends(get_db, scope="function")) -> MeOut:
     rows = db.execute(select(Membership, Organisation).join(Organisation, Organisation.id == Membership.organisation_id)
                       .where(Membership.user_id == user.id, Membership.status == "active")).all()
     return MeOut(id=user.id, email=user.email, full_name=user.full_name, mfa_enabled=user.mfa_enabled,
@@ -157,7 +157,7 @@ def me(user: User = Depends(current_user), db: Session = Depends(get_db)) -> MeO
 
 
 @router.post("/mfa/setup", response_model=MfaSetupOut)
-def mfa_setup(user: User = Depends(current_user), db: Session = Depends(get_db)) -> MfaSetupOut:
+def mfa_setup(user: User = Depends(current_user), db: Session = Depends(get_db, scope="function")) -> MfaSetupOut:
     if user.mfa_enabled:
         raise HTTPException(409, "Two-step verification is already on")
     secret = pyotp.random_base32()
@@ -167,7 +167,7 @@ def mfa_setup(user: User = Depends(current_user), db: Session = Depends(get_db))
 
 
 @router.post("/mfa/enable", status_code=204)
-def mfa_enable(body: CodeIn, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)) -> None:
+def mfa_enable(body: CodeIn, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db, scope="function")) -> None:
     if not user.mfa_secret or not pyotp.TOTP(user.mfa_secret).verify(body.code, valid_window=1):
         raise HTTPException(400, "That code is not correct")
     user.mfa_enabled = True
@@ -239,6 +239,10 @@ def accept_invitation(body: AcceptInviteIn, request: Request) -> TokenOut:
                               cascades=role in CASCADING_ROLES, granted_by=inv.invited_by,
                               expires_at=inv.access_expires_at))
         inv.accepted_at = now
+        if inv.trustee_id:  # trustee portal invitation: link the account to the trustee record
+            t = db.get(Trustee, inv.trustee_id)
+            if t and t.organisation_id == inv.organisation_id and t.user_id is None:
+                t.user_id = user.id
         audit.record(db, action="invitation.accepted", entity_type="invitation", entity_id=inv.id,
                      organisation_id=inv.organisation_id, actor_user_id=user.id, after={"role": role.value},
                      ip=client_ip(request))

@@ -158,12 +158,66 @@ class AnthropicProvider:
             raise AIUnavailable("AI returned an unreadable answer") from e
         return AIResult(to_result(data, pages), **common)
 
+    def reword(self, section_key: str, facts: list[dict]) -> tuple[list[dict], str]:
+        """Facts contain no personal data: activity names, who benefits, objects wording."""
+        a = self.anthropic
+        try:
+            resp = self.client.beta.messages.create(
+                model=self.model, max_tokens=8000, system=REWORD_SYSTEM,
+                messages=[{"role": "user", "content": _facts_prompt(section_key, facts)}],
+                output_config={"effort": "medium", "format": {"type": "json_schema", "schema": REWORD_SCHEMA}},
+                betas=["server-side-fallback-2026-07-01"], fallbacks="default")
+        except (a.APIConnectionError, a.RateLimitError, a.APIStatusError) as e:
+            raise AIUnavailable(f"AI service error: {type(e).__name__}") from e
+        if resp.stop_reason == "refusal":
+            raise AIUnavailable("AI declined")
+        text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
+        try:
+            return _reword_result(json.loads(text), facts), getattr(resp, "model", self.model)
+        except ValueError as e:
+            raise AIUnavailable("AI returned an unreadable answer") from e
+
+
+REWORD_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["sentences"],
+    "properties": {"sentences": {"type": "array", "items": {
+        "type": "object", "additionalProperties": False, "required": ["text", "evidence_ids"],
+        "properties": {"text": {"type": "string"}, "evidence_ids": {"type": "array", "items": {"type": "string"}}}}}},
+}
+REWORD_SYSTEM = (
+    "You help a UK church write plain-English answers for its Charity Commission registration application. "
+    "You are given numbered facts the church has recorded. Rewrite them as clear, natural sentences. "
+    "Use only the facts given: do not add activities, beneficiaries, places, numbers or claims that are not in the facts. "
+    "Every sentence must list the ids of the facts it relies on. Write in British English, in the third person.")
+
+
+def _reword_result(data: dict, facts: list[dict]) -> list[dict]:
+    by_id = {e["id"]: e for s in facts for e in s["evidence"]}
+    out = []
+    for s in data.get("sentences", [])[:40]:
+        ids = [i for i in s.get("evidence_ids", []) if isinstance(i, str)]
+        out.append({"text": str(s.get("text", ""))[:1000], "evidence": [by_id.get(i, {"id": i}) for i in ids]})
+    return out
+
+
+def _facts_prompt(section_key: str, facts: list[dict]) -> str:
+    lines = [f"Answer to write: {section_key.replace('_', ' ')}", "Facts:"]
+    for s in facts:
+        lines.append(f"- [{', '.join(e['id'] for e in s['evidence'])}] {s['text']}")
+    return "\n".join(lines)
+
 
 class FakeProvider:
     """Deterministic provider for tests and demos: replays a canned answer."""
 
     name = "fake"
     canned: dict | None = None
+    canned_reword: dict | None = None
+
+    def reword(self, section_key: str, facts: list[dict]) -> tuple[list[dict], str]:
+        if self.canned_reword is None:
+            raise AIUnavailable("No canned answer set")
+        return _reword_result(self.canned_reword, facts), "fake-model"
 
     def analyse(self, pages: list[dict], filename: str) -> AIResult:
         if self.canned is None:
