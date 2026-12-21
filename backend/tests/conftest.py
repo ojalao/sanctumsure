@@ -35,6 +35,8 @@ def database():
         seed_rules(db)
         from app.services.regulatory import seed_knowledge
         seed_knowledge(db)
+        from app.services.billing import seed_plans
+        seed_plans(db)
     yield
 
 

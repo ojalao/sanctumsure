@@ -18,7 +18,7 @@ from app.models import (ChurchProfile, ImportBatch, Invitation, Membership, Noti
                         OutboxMessage, RegistrationApplication, SupportAssignment, User)
 from app.security.passwords import new_token, token_digest
 from app.security.rbac import CASCADING_ROLES, P, Role, permissions_for
-from app.services import audit
+from app.services import audit, billing
 from app.services import imports as imp
 from app.services.access import require
 from app.services.church import dashboard
@@ -376,6 +376,8 @@ def commit_import(batch_id: uuid.UUID, body: CommitIn, request: Request, db: Ses
         raise HTTPException(422, {"message": "Decide what to do with each possible duplicate (spreadsheet rows)",
                                   "missing": [str(n) for n in undecided[:20]]})
     denom = _denomination_of(db, org)
+    to_create = sum(1 for r in rows if r["status"] == "ok" or (r["status"] == "duplicate" and body.duplicate_decisions.get(r["index"]) == "create"))
+    billing.require_capacity(org.id, "churches", to_create)
     s = get_settings()
     created, skipped, invited, new_units = [], [], 0, []
     for r in rows:

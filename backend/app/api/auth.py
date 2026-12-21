@@ -18,7 +18,7 @@ from app.security.passwords import hash_password, new_token, token_digest, valid
 from app.security.ratelimit import limiter
 from app.security.rbac import CASCADING_ROLES, Role
 from app.security.tokens import create_mfa_challenge_token, decode_token
-from app.services import audit
+from app.services import audit, billing
 from app.services.auth import issue_tokens, platform_root, rotate_refresh
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -50,6 +50,7 @@ def signup(body: SignupIn, request: Request) -> TokenOut:
             db.flush()
             db.add(ChurchProfile(organisation_id=church.id, legal_name=body.church_name, is_independent=True))
             db.add(Membership(user_id=user.id, organisation_id=church.id, role=Role.church_admin.value))
+            billing.start_trial(db, church.id, get_settings().trial_plan_code)
             audit.record(db, action="church.created", entity_type="organisation", entity_id=church.id,
                          organisation_id=church.id, actor_user_id=user.id, after={"name": church.name},
                          ip=client_ip(request))

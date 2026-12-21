@@ -45,6 +45,11 @@ class Settings(BaseSettings):
     # Phase 6: the worker checks monitored GOV.UK sources this often when enabled.
     # The host www.gov.uk must be reachable from the worker.
     regulatory_monitor_enabled: bool = False
+    # Phase 7: billing. Card payments are off until both Stripe secrets are set (server-side only).
+    stripe_secret_key: str | None = None
+    stripe_webhook_secret: str | None = None
+    app_base_url: str = "http://localhost:3000"
+    trial_plan_code: str = "starter"
     regulatory_monitor_interval_seconds: int = 86400
 
     require_mfa_for_admins: bool = False  # set True in production

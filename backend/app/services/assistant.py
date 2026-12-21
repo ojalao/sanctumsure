@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.documents import ai
 from app.documents.redact import redact
+from app.services import billing
 from app.models import (AssistantQuery, KnowledgeChunk, RegulatoryRuleSet, RegulatorySource, RegulatoryUpdate)
 
 log = logging.getLogger(__name__)
@@ -197,6 +198,9 @@ def ask(db: Session, user_id: uuid.UUID, question: str, organisation_id: uuid.UU
     elif prov is None:
         answer = _excerpt_answer(sources)
         notes.append("AI answers are switched off, so these are the most relevant entries from the knowledge base.")
+    elif organisation_id and not billing.require_capacity(organisation_id, "ai_questions_per_month", soft=True):
+        answer = _excerpt_answer(sources)
+        notes.append("Your plan's AI answers for this month are used up, so these are the most relevant entries instead.")
     else:
         clean, counts = redact(question)
         log_row.redactions = counts or None

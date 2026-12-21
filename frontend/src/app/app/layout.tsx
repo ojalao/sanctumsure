@@ -30,7 +30,9 @@ function Shell({ children }: { children: React.ReactNode }) {
     { href: "/app/assistant", label: "Ask about charity rules", show: true },
     { href: "/app/regulatory", label: "Regulatory updates", show: platform.some((m) => ["regulatory_admin", "platform_super_admin", "platform_support_admin"].includes(m.role)) },
     { href: "/app/rules", label: "Regulatory rules", show: true },
-    { href: "/app/coming/help", label: "Help and Support", show: true },
+    { href: "/app/billing", label: "Plan and billing", show: me.memberships.some((m) => ["church_admin", "denomination_admin"].includes(m.role)) },
+    { href: "/app/admin", label: "Platform administration", show: platform.some((m) => ["platform_super_admin", "platform_support_admin"].includes(m.role)) },
+    { href: "/app/support", label: "Help and Support", show: true },
   ];
 
   return (

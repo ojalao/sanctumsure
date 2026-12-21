@@ -18,7 +18,7 @@ from app.documents.storage import sign_download, storage, verify_download
 from app.models import (CATEGORIES, CONFIDENTIALITY, AIProcessingLog, ChurchProfile, DocumentExtraction, DocumentRecord,
                         DocumentVersion, ExtractedField, Organisation, OrgType, User, UserStatus)
 from app.security.rbac import P, permissions_for
-from app.services import audit
+from app.services import audit, billing
 from app.services.access import get_org_or_404, require, roles_for
 from app.services.documents import key_document_status, live_documents
 
@@ -154,9 +154,11 @@ async def upload_documents(org_id: uuid.UUID, request: Request, files: list[Uplo
         raise HTTPException(422, "Unknown category")
     if confidentiality not in CONFIDENTIALITY or CONF_PERM[confidentiality] not in perms:
         raise HTTPException(422, "You cannot file documents at that confidentiality level")
-    outcomes = []
+    outcomes, datas = [], []
     for f in files:
-        data = await _read(f)
+        datas.append((f, await _read(f)))
+    billing.require_capacity(org.id, "storage_mb", sum(len(d) for _, d in datas) / 1048576)
+    for f, data in datas:
         outcomes += ingest(db, org_id=org.id, user_id=user.id, filename=f.filename or "file", data=data,
                            category=category, financial_year=(financial_year or None) and financial_year[:20],
                            confidentiality=confidentiality, ip=client_ip(request))

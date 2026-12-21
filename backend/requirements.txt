@@ -29,3 +29,4 @@ pytesseract>=0.3.13
 python-magic>=0.4.27
 anthropic>=0.70
 reportlab>=4
+stripe>=17.2,<18
