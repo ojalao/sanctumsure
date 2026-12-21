@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { api, hasSession, setTokens } from "@/lib/api";
+import { api, hasSession, signOutEverywhere } from "@/lib/api";
 import type { Me, Meta } from "@/lib/types";
 
 type Ctx = { me: Me; meta: Meta; reload: () => Promise<void>; signOut: () => void };
@@ -19,7 +19,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     reload();
     fetch("/api/meta").then((r) => r.json()).then(setMeta);
   }, [reload, router]);
-  const signOut = () => { setTokens(null, null); router.replace("/login"); };
+  const signOut = async () => { await signOutEverywhere(); router.replace("/login"); };
   if (!me || !meta) return <p className="p-8 text-sm" role="status">Loading…</p>;
   return <SessionCtx.Provider value={{ me, meta, reload, signOut }}>{children}</SessionCtx.Provider>;
 }

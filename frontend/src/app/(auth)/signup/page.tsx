@@ -16,7 +16,7 @@ export default function Signup() {
     e.preventDefault(); setErr(null); setBusy(true);
     try {
       const r = await api<{ access_token: string; refresh_token: string }>("/api/auth/signup", { body: { ...f, church_name: f.church_name || null } }, false);
-      setTokens(r.access_token, r.refresh_token);
+      setTokens(r.access_token);
       router.push("/app");
     } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
   }

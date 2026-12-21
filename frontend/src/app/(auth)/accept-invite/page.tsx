@@ -14,7 +14,7 @@ function Accept() {
     e.preventDefault(); setErr(null);
     try {
       const r = await api<{ access_token: string; refresh_token: string }>("/api/auth/invitations/accept", { body: { token, full_name: full_name || null, password } }, false);
-      setTokens(r.access_token, r.refresh_token); router.push("/app");
+      setTokens(r.access_token); router.push("/app");
     } catch (e) { setErr(errorText(e)); }
   }
   return (

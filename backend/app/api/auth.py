@@ -3,17 +3,18 @@ from datetime import UTC, datetime, timedelta
 
 import jwt
 import pyotp
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.api.deps import Principal, client_ip, current_user, get_db, get_principal
+from app.api.deps import client_ip, current_user, get_db
 from app.api.schemas import (AcceptInviteIn, CodeIn, LoginIn, MeOut, MembershipOut, MfaSetupOut, MfaVerifyIn,
                              PasswordResetConfirmIn, PasswordResetRequestIn, RefreshIn, SignupIn, TokenOut)
 from app.config import get_settings
 from app.db import system_session
 from app.models import (ChurchProfile, Invitation, Trustee, LoginEvent, Membership, Organisation, OrgType, OutboxMessage,
                         RefreshToken, User, UserStatus)
+from app.security.crypto import decrypt_field, encrypt_field
 from app.security.passwords import hash_password, new_token, token_digest, validate_password_strength, verify_password
 from app.security.ratelimit import limiter
 from app.security.rbac import CASCADING_ROLES, Role
@@ -24,6 +25,19 @@ from app.services.auth import issue_tokens, platform_root, rotate_refresh
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
+def _tokens(response: Response, access: str, refresh: str) -> TokenOut:
+    """The refresh token goes in an httpOnly, SameSite=Strict cookie scoped to /api/auth, so page
+    scripts (and any injected script) never see it. The short-lived access token is kept in memory."""
+    s = get_settings()
+    response.set_cookie(s.refresh_cookie_name, refresh, max_age=s.refresh_token_days * 86400, path="/api/auth",
+                        httponly=True, secure=s.is_production, samesite="strict")
+    return TokenOut(access_token=access, refresh_token=refresh if s.refresh_token_in_body else None)
+
+
+def _refresh_from(request: Request, body: RefreshIn | None) -> str | None:
+    return (body.refresh_token if body and body.refresh_token else None) or request.cookies.get(get_settings().refresh_cookie_name)
+
+
 def _check_password(pw: str) -> None:
     problems = validate_password_strength(pw)
     if problems:
@@ -31,7 +45,7 @@ def _check_password(pw: str) -> None:
 
 
 @router.post("/signup", response_model=TokenOut, status_code=201)
-def signup(body: SignupIn, request: Request) -> TokenOut:
+def signup(body: SignupIn, request: Request, response: Response) -> TokenOut:
     if not body.accept_terms:
         raise HTTPException(422, "You must accept the terms and privacy notice")
     if not limiter.allow(f"signup:{client_ip(request)}", 5, 3600):
@@ -57,11 +71,11 @@ def signup(body: SignupIn, request: Request) -> TokenOut:
         audit.record(db, action="user.signup", entity_type="user", entity_id=user.id, actor_user_id=user.id,
                      ip=client_ip(request))
         access, refresh = issue_tokens(db, user.id, mfa=False)
-    return TokenOut(access_token=access, refresh_token=refresh)
+    return _tokens(response, access, refresh)
 
 
 @router.post("/login", response_model=TokenOut)
-def login(body: LoginIn, request: Request) -> TokenOut:
+def login(body: LoginIn, request: Request, response: Response) -> TokenOut:
     s = get_settings()
     ip = client_ip(request)
     ua = (request.headers.get("user-agent") or "")[:400]
@@ -104,11 +118,11 @@ def login(body: LoginIn, request: Request) -> TokenOut:
         user.last_login_at = now
         event(True, "ok")
         access, refresh = issue_tokens(db, user.id, mfa=False)
-    return TokenOut(access_token=access, refresh_token=refresh)
+    return _tokens(response, access, refresh)
 
 
 @router.post("/mfa/verify", response_model=TokenOut)
-def mfa_verify(body: MfaVerifyIn, request: Request) -> TokenOut:
+def mfa_verify(body: MfaVerifyIn, request: Request, response: Response) -> TokenOut:
     try:
         payload = decode_token(body.challenge_token, "mfa_challenge")
     except jwt.PyJWTError:
@@ -118,7 +132,7 @@ def mfa_verify(body: MfaVerifyIn, request: Request) -> TokenOut:
         raise HTTPException(429, "Too many attempts. Wait a minute and try again.")
     with system_session() as db:
         user = db.get(User, uid)
-        if not user or not user.mfa_enabled or not pyotp.TOTP(user.mfa_secret).verify(body.code, valid_window=1):
+        if not user or not user.mfa_enabled or not pyotp.TOTP(decrypt_field(user.mfa_secret, "mfa_secret")).verify(body.code, valid_window=1):
             db.add(LoginEvent(user_id=uid, email=user.email if user else "", success=False, reason="bad_mfa",
                               ip=client_ip(request)))
             db.commit()
@@ -126,24 +140,35 @@ def mfa_verify(body: MfaVerifyIn, request: Request) -> TokenOut:
         user.last_login_at = datetime.now(UTC)
         db.add(LoginEvent(user_id=uid, email=user.email, success=True, reason="ok_mfa", ip=client_ip(request)))
         access, refresh = issue_tokens(db, uid, mfa=True)
-    return TokenOut(access_token=access, refresh_token=refresh)
+    return _tokens(response, access, refresh)
 
 
 @router.post("/refresh", response_model=TokenOut)
-def refresh(body: RefreshIn) -> TokenOut:
+def refresh(request: Request, response: Response, body: RefreshIn | None = None) -> TokenOut:
+    raw = _refresh_from(request, body)
+    if not raw:
+        raise HTTPException(401, "Please sign in again")
     with system_session() as db:
-        out = rotate_refresh(db, body.refresh_token)
+        out = rotate_refresh(db, raw)
         if not out:
             db.commit()
             raise HTTPException(401, "Please sign in again")
         _, access, new_raw = out
-    return TokenOut(access_token=access, refresh_token=new_raw)
+    return _tokens(response, access, new_raw)
 
 
 @router.post("/logout", status_code=204)
-def logout(body: RefreshIn, db: Session = Depends(get_db, scope="function"), principal: Principal = Depends(get_principal)) -> None:
-    db.execute(update(RefreshToken).where(RefreshToken.token_hash == token_digest(body.refresh_token),
-                                          RefreshToken.user_id == principal.user_id).values(revoked_at=datetime.now(UTC)))
+def logout(request: Request, response: Response, body: RefreshIn | None = None) -> None:
+    """Holding the refresh token is the proof, so signing out works even after the access token expires.
+    The whole token family (this browser's session) is revoked."""
+    raw = _refresh_from(request, body)
+    if raw:
+        with system_session() as db:
+            tok = db.scalars(select(RefreshToken).where(RefreshToken.token_hash == token_digest(raw))).first()
+            if tok:
+                db.execute(update(RefreshToken).where(RefreshToken.family_id == tok.family_id, RefreshToken.revoked_at.is_(None))
+                           .values(revoked_at=datetime.now(UTC)))
+    response.delete_cookie(get_settings().refresh_cookie_name, path="/api/auth")
 
 
 @router.get("/me", response_model=MeOut)
@@ -162,18 +187,24 @@ def mfa_setup(user: User = Depends(current_user), db: Session = Depends(get_db, 
     if user.mfa_enabled:
         raise HTTPException(409, "Two-step verification is already on")
     secret = pyotp.random_base32()
-    user.mfa_secret = secret
+    user.mfa_secret = encrypt_field(secret, "mfa_secret")
     uri = pyotp.TOTP(secret).provisioning_uri(name=user.email, issuer_name=get_settings().product_name)
     return MfaSetupOut(secret=secret, otpauth_uri=uri)
 
 
-@router.post("/mfa/enable", status_code=204)
-def mfa_enable(body: CodeIn, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db, scope="function")) -> None:
-    if not user.mfa_secret or not pyotp.TOTP(user.mfa_secret).verify(body.code, valid_window=1):
+@router.post("/mfa/enable", response_model=TokenOut)
+def mfa_enable(body: CodeIn, request: Request, response: Response, user: User = Depends(current_user),
+               db: Session = Depends(get_db, scope="function")) -> TokenOut:
+    """Turning MFA on proves the second factor, so the session is upgraded straight away (needed by
+    administrators who must set up MFA before they can do anything else)."""
+    if not user.mfa_secret or not pyotp.TOTP(decrypt_field(user.mfa_secret, "mfa_secret")).verify(body.code, valid_window=1):
         raise HTTPException(400, "That code is not correct")
     user.mfa_enabled = True
     audit.record(db, action="user.mfa_enabled", entity_type="user", entity_id=user.id, actor_user_id=user.id,
                  ip=client_ip(request))
+    with system_session() as sdb:
+        access, refresh = issue_tokens(sdb, user.id, mfa=True)
+    return _tokens(response, access, refresh)
 
 
 @router.post("/password-reset/request", status_code=202)
@@ -213,7 +244,7 @@ def password_reset_confirm(body: PasswordResetConfirmIn, request: Request) -> No
 
 
 @router.post("/invitations/accept", response_model=TokenOut)
-def accept_invitation(body: AcceptInviteIn, request: Request) -> TokenOut:
+def accept_invitation(body: AcceptInviteIn, request: Request, response: Response) -> TokenOut:
     with system_session() as db:
         inv = db.scalars(select(Invitation).where(Invitation.token_hash == token_digest(body.token))).first()
         now = datetime.now(UTC)
@@ -248,4 +279,4 @@ def accept_invitation(body: AcceptInviteIn, request: Request) -> TokenOut:
                      organisation_id=inv.organisation_id, actor_user_id=user.id, after={"role": role.value},
                      ip=client_ip(request))
         access, refresh = issue_tokens(db, user.id, mfa=False)
-    return TokenOut(access_token=access, refresh_token=refresh)
+    return _tokens(response, access, refresh)

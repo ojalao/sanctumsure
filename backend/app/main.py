@@ -20,6 +20,8 @@ async def security_headers(request: Request, call_next):  # noqa: ANN001
     resp.headers.setdefault("X-Frame-Options", "DENY")
     resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     resp.headers.setdefault("Cache-Control", "no-store")
+    # API responses are data, never pages: nothing in them may run or be framed.
+    resp.headers.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
     if settings.is_production:
         resp.headers.setdefault("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
     return resp

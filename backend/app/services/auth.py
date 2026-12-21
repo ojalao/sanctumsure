@@ -20,7 +20,7 @@ def platform_root(db: Session) -> Organisation:
 def issue_tokens(db: Session, user_id: uuid.UUID, mfa: bool, family_id: uuid.UUID | None = None) -> tuple[str, str]:
     s = get_settings()
     raw = new_token()
-    db.add(RefreshToken(user_id=user_id, token_hash=token_digest(raw), family_id=family_id or uuid.uuid4(),
+    db.add(RefreshToken(user_id=user_id, token_hash=token_digest(raw), family_id=family_id or uuid.uuid4(), mfa=mfa,
                         expires_at=datetime.now(UTC) + timedelta(days=s.refresh_token_days)))
     return create_access_token(user_id, mfa), raw
 
@@ -38,5 +38,5 @@ def rotate_refresh(db: Session, raw: str) -> tuple[uuid.UUID, str, str] | None:
     if tok.expires_at <= now:
         return None
     tok.revoked_at = now
-    access, new_raw = issue_tokens(db, tok.user_id, mfa=False, family_id=tok.family_id)
+    access, new_raw = issue_tokens(db, tok.user_id, mfa=tok.mfa, family_id=tok.family_id)
     return tok.user_id, access, new_raw
