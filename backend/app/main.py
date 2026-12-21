@@ -25,7 +25,7 @@ async def security_headers(request: Request, call_next):  # noqa: ANN001
     return resp
 
 
-for r in (auth.router, orgs.router, churches.router, denominations.router, rules.router, documents.router, registration.router):
+for r in (auth.router, orgs.router, churches.router, denominations.router, denominations.imports_router, rules.router, documents.router, registration.router):
     app.include_router(r)
 
 

@@ -68,6 +68,12 @@ Documents are always read with SanctumSure's built-in rules. To add Claude as we
 `ANTHROPIC_API_KEY`), then a church administrator turns on "AI reading" for their church.
 Requests use `claude-opus-5-5` with structured output and server-side fallbacks on refusal enabled.
 
+### Sample church register
+
+`sample-data/demo-church-register.csv` is a fictional register for trying the bulk import as
+`denomination.admin@demo.sanctumsure.example`. It deliberately includes duplicates, bad values and
+an unknown region; see `sample-data/README.md`.
+
 ### Demo accounts (demonstration data only)
 
 All share the password `Demo-Password-2026!`. Every demo organisation is flagged `is_demo` and

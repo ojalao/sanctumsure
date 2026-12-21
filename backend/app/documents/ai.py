@@ -177,6 +177,54 @@ class AnthropicProvider:
         except ValueError as e:
             raise AIUnavailable("AI returned an unreadable answer") from e
 
+    def map_columns(self, headers: list[str], fields: dict[str, str]) -> tuple[dict, str]:
+        """Only column headings and our field descriptions are sent: never cell values."""
+        a = self.anthropic
+        try:
+            resp = self.client.beta.messages.create(
+                model=self.model, max_tokens=4000, system=MAP_SYSTEM,
+                messages=[{"role": "user", "content": _map_prompt(headers, fields)}],
+                output_config={"effort": "low", "format": {"type": "json_schema", "schema": MAP_SCHEMA}},
+                betas=["server-side-fallback-2026-07-01"], fallbacks="default")
+        except (a.APIConnectionError, a.RateLimitError, a.APIStatusError) as e:
+            raise AIUnavailable(f"AI service error: {type(e).__name__}") from e
+        if resp.stop_reason == "refusal":
+            raise AIUnavailable("AI declined")
+        text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
+        try:
+            return _map_result(json.loads(text), headers, fields), getattr(resp, "model", self.model)
+        except ValueError as e:
+            raise AIUnavailable("AI returned an unreadable answer") from e
+
+
+MAP_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["matches"],
+    "properties": {"matches": {"type": "array", "items": {
+        "type": "object", "additionalProperties": False, "required": ["column", "field", "confidence"],
+        "properties": {"column": {"type": "string"}, "field": {"type": "string"},
+                       "confidence": {"type": "string", "enum": ["high", "medium", "low"]}}}}},
+}
+MAP_SYSTEM = (
+    "You match the column headings of a church register spreadsheet to the fields of a church records system. "
+    "For each column, give the single best field key from the list, or \"none\" if no field fits. "
+    "Use each field at most once. Do not guess: use \"none\" or low confidence when unsure.")
+
+
+def _map_prompt(headers: list[str], fields: dict[str, str]) -> str:
+    return ("Fields:\n" + "\n".join(f"- {k}: {v}" for k, v in fields.items()) +
+            "\n\nColumn headings:\n" + "\n".join(f"- {h}" for h in headers))
+
+
+def _map_result(raw: dict, headers: list[str], fields: dict[str, str]) -> dict:
+    """Keep only answers about real columns and real fields, each field used once."""
+    out, used = {}, set()
+    for m in raw.get("matches", []):
+        col, field = m.get("column"), m.get("field")
+        if col in headers and field in fields and field not in used and col not in out:
+            out[col] = {"field": field, "confidence": m.get("confidence", "low")}
+            used.add(field)
+    return out
+
 
 REWORD_SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["sentences"],
@@ -213,11 +261,17 @@ class FakeProvider:
     name = "fake"
     canned: dict | None = None
     canned_reword: dict | None = None
+    canned_mapping: dict | None = None
 
     def reword(self, section_key: str, facts: list[dict]) -> tuple[list[dict], str]:
         if self.canned_reword is None:
             raise AIUnavailable("No canned answer set")
         return _reword_result(self.canned_reword, facts), "fake-model"
+
+    def map_columns(self, headers: list[str], fields: dict[str, str]) -> tuple[dict, str]:
+        if self.canned_mapping is None:
+            raise AIUnavailable("No canned answer set")
+        return _map_result(self.canned_mapping, headers, fields), "fake-model"
 
     def analyse(self, pages: list[dict], filename: str) -> AIResult:
         if self.canned is None:

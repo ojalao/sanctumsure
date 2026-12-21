@@ -129,7 +129,7 @@ def test_denomination_hierarchy_access(client):
     # Consolidated dashboard
     dash = admin1.get(f"/api/denominations/{d1}/dashboard").json()
     assert dash["totals"]["total"] == 1 and dash["totals"]["not_onboarded"] == 1
-    assert "Tyne" in dash["breakdown"]
+    assert "North / Tyne" in dash["breakdown"]
     assert admin2.get(f"/api/denominations/{d1}/dashboard").status_code == 404
 
 
