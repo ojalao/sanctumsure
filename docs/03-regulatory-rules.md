@@ -35,6 +35,24 @@ Sources checked 21 December 2026.
 | Audit | > £1m or > £250k with assets > £3.26m (old); > £1.5m or > £500k with assets > £5m (new) | Legal | same |
 | Filing deadline | 10 months after FYE | Legal | same |
 
+## Registration application (Phase 3), checked against GOV.UK on 21 December 2026
+
+Source: [How to register your charity (CC21b)](https://www.gov.uk/guidance/how-to-register-your-charity-cc21b) and [automatic disqualification rules](https://www.gov.uk/guidance/automatic-disqualification-rules-for-charity-trustees-and-charity-senior-positions).
+
+| What the Commission asks for | How SanctumSure handles it | Classification |
+|---|---|---|
+| Governing document, as a PDF | Verified constitution or trust deed must be on file; included in the pack | Commission requirement |
+| Proof of income over £5,000 (not CIOs): latest accounts, recent bank statement or funding offer | Blocking check unless a verified accounts document exists | Commission requirement |
+| Each trustee's full name, previous names, date of birth, address and postcode, contact details | Trustee confirms their own; blocking until confirmed | Commission requirement |
+| Bank details (sort code and account number) | Asked as yes/no plus bank name only; numbers are never stored | Commission requirement |
+| Statement on payments or benefits to trustees and connected people | Section G question; blocking until answered | Commission requirement |
+| Trustee declaration form, signed by hand ("cannot accept electronic signatures") | In-app declarations are internal readiness only; the pack says the Commission's form must be signed by hand | Commission requirement |
+| Declaration that legally required checks were done, if working with children or adults at risk | Section G question; blocking unless confirmed | Commission requirement (the checks themselves are legal duties) |
+| Minimum number of trustees | CC21b does not state one; SanctumSure warns below 3 as good practice only | Good practice |
+| Charitable purposes and public benefit | Drafted only from recorded evidence; flagged if objects do not mention religion | Commission guidance |
+
+False or misleading information to the Commission is an offence under section 60 of the Charities Act 2011; the declaration text says so.
+
 ## Items needing verification before go-live
 
 1. Exact Schedule 2 list of the 1996 Regulations (guidance introduces some entries with "including").

@@ -1,4 +1,4 @@
-# Security and data protection (Phase 2 state)
+# Security and data protection (Phase 3 state)
 
 ## Controls implemented
 
@@ -49,6 +49,16 @@
   marked low confidence. Nothing the AI finds changes church records until a person confirms it.
 - Providers sit behind an interface (`app/documents/ai.py`), so another vendor can be added without
   changing the pipeline.
+
+### Registration and trustees (Phase 3)
+
+- Five new tenant tables with row-level security; declarations and approvals are insert-only for the app role (no UPDATE or DELETE grants), so history cannot be rewritten.
+- A trustee can confirm details and make declarations only for their own linked trustee record; administrators cannot declare on a trustee's behalf.
+- Declaration answers (which can include criminal-offence data under UK GDPR Article 10) are shown only to people with permission to view private trustee data, and only when a declaration needs review. The audit log stores the outcome, never the answers.
+- Trustee approvals are bound to the application version and a SHA-256 hash of the answers; any change invalidates them.
+- The application pack contains private trustee data, so it needs that permission, is served with `Cache-Control: no-store`, and every download is audited.
+- Bank account numbers are not collected.
+- Every request commits its transaction before the response is sent (`Depends(get_db, scope="function")`, enforced by a test), so a client is never told a change succeeded when it was not saved.
 
 ## Before production (tracked in the progress register)
 

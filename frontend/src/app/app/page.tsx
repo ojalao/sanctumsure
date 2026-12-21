@@ -9,7 +9,9 @@ export default function AppHome() {
   useEffect(() => {
     const d = me.memberships.find((m) => ["denomination", "region", "district"].includes(m.organisation_type));
     const c = me.memberships.find((m) => m.organisation_type === "church");
-    if (d) router.replace(`/app/denominations/${d.organisation_id}`);
+    const onlyTrustee = me.memberships.length > 0 && me.memberships.every((m) => m.role === "church_trustee");
+    if (onlyTrustee) router.replace("/app/trustee");
+    else if (d) router.replace(`/app/denominations/${d.organisation_id}`);
     else if (c) router.replace(`/app/churches/${c.organisation_id}`);
     else if (me.memberships.some((m) => m.organisation_type === "platform")) router.replace("/app/churches");
   }, [me, router]);

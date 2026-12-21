@@ -15,7 +15,7 @@ router = APIRouter(prefix="/api/denominations", tags=["denominations"])
 
 
 @router.get("/{org_id}/dashboard")
-def denomination_dashboard(org_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+def denomination_dashboard(org_id: uuid.UUID, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)) -> dict:
     org, _ = require(db, user.id, org_id, P.reports_view)
     if org.type not in {OrgType.denomination, OrgType.region, OrgType.district}:
         raise HTTPException(404, "Not a denominational organisation")

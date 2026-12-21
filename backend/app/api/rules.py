@@ -36,14 +36,14 @@ def _out(rs: RegulatoryRuleSet, with_rules: bool = True) -> dict:
 
 
 @router.get("")
-def list_rule_sets(on: date | None = None, db: Session = Depends(get_db), user: User = Depends(current_user)) -> list[dict]:
+def list_rule_sets(on: date | None = None, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)) -> list[dict]:
     q = select(RegulatoryRuleSet).options(selectinload(RegulatoryRuleSet.rules)).order_by(
         RegulatoryRuleSet.key, RegulatoryRuleSet.version)
     return [_out(rs) for rs in db.scalars(q).all()]
 
 
 @router.post("/proposals", status_code=201)
-def propose(body: RuleSetProposalIn, request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+def propose(body: RuleSetProposalIn, request: Request, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)) -> dict:
     if P.rules_propose not in _platform_perms(db, user):
         raise HTTPException(403, "Only regulatory administrators can propose rule changes")
     for r in body.rules:
@@ -67,7 +67,7 @@ def propose(body: RuleSetProposalIn, request: Request, db: Session = Depends(get
 
 
 @router.post("/{rule_set_id}/approve")
-def approve(rule_set_id: uuid.UUID, request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+def approve(rule_set_id: uuid.UUID, request: Request, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)) -> dict:
     """A different regulatory administrator must approve. AI never activates rules."""
     if P.rules_approve not in _platform_perms(db, user):
         raise HTTPException(403, "Only regulatory administrators can approve rule changes")

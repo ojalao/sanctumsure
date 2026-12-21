@@ -81,7 +81,7 @@ def _latest_extraction(db: Session, version_id: uuid.UUID) -> DocumentExtraction
 
 @router.get("/api/churches/{org_id}/documents")
 def list_documents(org_id: uuid.UUID, category: str | None = None, q: str | None = None,
-                   review_status: str | None = None, archived: bool = False, db: Session = Depends(get_db),
+                   review_status: str | None = None, archived: bool = False, db: Session = Depends(get_db, scope="function"),
                    user: User = Depends(current_user)) -> dict:
     org, perms = _church_org(db, user, org_id, P.docs_view)
     allowed = [c for c, p in CONF_PERM.items() if p in perms]
@@ -119,7 +119,7 @@ def list_documents(org_id: uuid.UUID, category: str | None = None, q: str | None
 
 
 @router.get("/api/churches/{org_id}/documents/summary")
-def documents_summary(org_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+def documents_summary(org_id: uuid.UUID, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)) -> dict:
     """Which key documents are held and verified, and what is expiring. Counts only, no content."""
     org, _ = _church_org(db, user, org_id, P.org_view)
     docs = [d for d, _ in live_documents(db, org.id)]
@@ -145,7 +145,7 @@ async def _read(upload: UploadFile) -> bytes:
 @router.post("/api/churches/{org_id}/documents")
 async def upload_documents(org_id: uuid.UUID, request: Request, files: list[UploadFile] = File(...),
                            category: str | None = Form(None), financial_year: str | None = Form(None),
-                           confidentiality: str = Form("confidential"), db: Session = Depends(get_db),
+                           confidentiality: str = Form("confidential"), db: Session = Depends(get_db, scope="function"),
                            user: User = Depends(current_user)) -> dict:
     org, perms = _church_org(db, user, org_id, P.docs_upload)
     if len(files) > MAX_FILES_PER_REQUEST:
@@ -168,7 +168,7 @@ async def upload_documents(org_id: uuid.UUID, request: Request, files: list[Uplo
 
 
 @router.get("/api/documents/{doc_id}")
-def get_document(doc_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+def get_document(doc_id: uuid.UUID, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)) -> dict:
     doc, perms = _doc(db, user, doc_id)
     versions = db.execute(select(DocumentVersion).where(DocumentVersion.document_id == doc.id)
                           .order_by(DocumentVersion.version_no.desc())).scalars().all()
@@ -210,7 +210,7 @@ class DocumentPatch(BaseModel):
 
 
 @router.patch("/api/documents/{doc_id}")
-def update_document(doc_id: uuid.UUID, body: DocumentPatch, request: Request, db: Session = Depends(get_db),
+def update_document(doc_id: uuid.UUID, body: DocumentPatch, request: Request, db: Session = Depends(get_db, scope="function"),
                     user: User = Depends(current_user)) -> dict:
     doc, perms = _doc(db, user, doc_id, P.docs_upload)
     data = body.model_dump(exclude_unset=True)
@@ -230,7 +230,7 @@ def update_document(doc_id: uuid.UUID, body: DocumentPatch, request: Request, db
 
 
 @router.post("/api/documents/{doc_id}/versions")
-async def replace_document(doc_id: uuid.UUID, request: Request, file: UploadFile = File(...), db: Session = Depends(get_db),
+async def replace_document(doc_id: uuid.UUID, request: Request, file: UploadFile = File(...), db: Session = Depends(get_db, scope="function"),
                            user: User = Depends(current_user)) -> dict:
     doc, _ = _doc(db, user, doc_id, P.docs_upload)
     data = await _read(file)
@@ -244,7 +244,7 @@ async def replace_document(doc_id: uuid.UUID, request: Request, file: UploadFile
 
 
 @router.post("/api/documents/{doc_id}/archive")
-def archive_document(doc_id: uuid.UUID, request: Request, restore: bool = False, db: Session = Depends(get_db),
+def archive_document(doc_id: uuid.UUID, request: Request, restore: bool = False, db: Session = Depends(get_db, scope="function"),
                      user: User = Depends(current_user)) -> dict:
     doc, _ = _doc(db, user, doc_id, P.docs_upload)
     doc.archived_at = None if restore else datetime.now(UTC)
@@ -254,7 +254,7 @@ def archive_document(doc_id: uuid.UUID, request: Request, restore: bool = False,
 
 
 @router.post("/api/documents/{doc_id}/reprocess")
-def reprocess_document(doc_id: uuid.UUID, request: Request, db: Session = Depends(get_db),
+def reprocess_document(doc_id: uuid.UUID, request: Request, db: Session = Depends(get_db, scope="function"),
                        user: User = Depends(current_user)) -> dict:
     """Read the current version again (e.g. after setting the type or turning on AI). Earlier reviews are kept."""
     doc, _ = _doc(db, user, doc_id, P.docs_review)
@@ -270,7 +270,7 @@ def reprocess_document(doc_id: uuid.UUID, request: Request, db: Session = Depend
 
 
 @router.post("/api/documents/{doc_id}/mark-verified")
-def mark_verified(doc_id: uuid.UUID, request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+def mark_verified(doc_id: uuid.UUID, request: Request, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)) -> dict:
     doc, _ = _doc(db, user, doc_id, P.docs_review)
     ex = _latest_extraction(db, doc.current_version_id) if doc.current_version_id else None
     if ex and any(f.status == "pending" for f in ex.fields):
@@ -307,7 +307,7 @@ def _field(db: Session, user: User, field_id: uuid.UUID) -> tuple[ExtractedField
 
 
 @router.patch("/api/extracted-fields/{field_id}")
-def review_field(field_id: uuid.UUID, body: FieldReview, request: Request, db: Session = Depends(get_db),
+def review_field(field_id: uuid.UUID, body: FieldReview, request: Request, db: Session = Depends(get_db, scope="function"),
                  user: User = Depends(current_user)) -> dict:
     f, doc = _field(db, user, field_id)
     if f.applied_at:
@@ -330,7 +330,7 @@ def review_field(field_id: uuid.UUID, body: FieldReview, request: Request, db: S
 
 
 @router.post("/api/extracted-fields/{field_id}/apply")
-def apply_extracted(field_id: uuid.UUID, request: Request, db: Session = Depends(get_db),
+def apply_extracted(field_id: uuid.UUID, request: Request, db: Session = Depends(get_db, scope="function"),
                     user: User = Depends(current_user)) -> dict:
     f, doc = _field(db, user, field_id)
     org = get_org_or_404(db, f.organisation_id)
@@ -349,7 +349,7 @@ def apply_extracted(field_id: uuid.UUID, request: Request, db: Session = Depends
 
 @router.get("/api/document-versions/{version_id}/link")
 def file_link(version_id: uuid.UUID, disposition: Literal["inline", "attachment"] = "attachment",
-              db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+              db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)) -> dict:
     v = db.get(DocumentVersion, version_id)
     if v is None:
         raise HTTPException(404, "Not found")
@@ -363,7 +363,7 @@ def file_link(version_id: uuid.UUID, disposition: Literal["inline", "attachment"
 
 
 @router.get("/api/document-versions/{version_id}/pages")
-def version_pages(version_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+def version_pages(version_id: uuid.UUID, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)) -> dict:
     v = db.get(DocumentVersion, version_id)
     if v is None:
         raise HTTPException(404, "Not found")
@@ -422,7 +422,7 @@ class AISettingsIn(BaseModel):
 
 
 @router.get("/api/churches/{org_id}/ai-settings")
-def get_ai_settings(org_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+def get_ai_settings(org_id: uuid.UUID, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)) -> dict:
     org, perms = _church_org(db, user, org_id, P.docs_view)
     prof = db.get(ChurchProfile, org.id)
     logs = []
@@ -439,7 +439,7 @@ def get_ai_settings(org_id: uuid.UUID, db: Session = Depends(get_db), user: User
 
 
 @router.put("/api/churches/{org_id}/ai-settings")
-def set_ai_settings(org_id: uuid.UUID, body: AISettingsIn, request: Request, db: Session = Depends(get_db),
+def set_ai_settings(org_id: uuid.UUID, body: AISettingsIn, request: Request, db: Session = Depends(get_db, scope="function"),
                     user: User = Depends(current_user)) -> dict:
     org, _ = _church_org(db, user, org_id, P.ai_settings)
     prof = db.get(ChurchProfile, org.id)

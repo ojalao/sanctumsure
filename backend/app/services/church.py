@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.engines.compliance import filing_deadline
-from app.models import AuditLog, ChurchProfile, FinancialYear, Organisation, RegistrationAssessment, Trustee, User
+from app.models import AuditLog, ChurchProfile, RegistrationApplication, FinancialYear, Organisation, RegistrationAssessment, Trustee, User
 from app.services.documents import key_document_status
 from app.services.rules import RuleSetNotFound, accounts_key_for, active_rule_set
 
@@ -117,10 +117,20 @@ def dashboard(db: Session, org: Organisation, today: date | None = None) -> dict
                   "detail": f"{verified} of {len(keys)} verified" + (f", {held - verified} awaiting review" if held > verified else ""),
                   "missing": [k["label"] for k in keys if k["status"] == "missing"]})
     reg_status = p.registration_status
-    items.append({"key": "application", "label": "Registration application",
-                  "status": "done" if reg_status == "registered" else "not_started",
-                  "detail": {"registered": f"Registered, charity number {p.charity_number}"}.get(
-                      reg_status, "Application builder arrives in Phase 3")})
+    app = db.scalars(select(RegistrationApplication).where(RegistrationApplication.organisation_id == org.id)
+                     .order_by(RegistrationApplication.created_at.desc())).first()
+    if reg_status == "registered":
+        ap_status, ap_detail = "done", f"Registered, charity number {p.charity_number}"
+    elif app is None:
+        ap_status, ap_detail = "not_started", "Not started"
+    else:
+        ap_status = {"draft": "waiting", "awaiting_approval": "waiting", "approved": "waiting", "submitted": "waiting",
+                     "refused": "outstanding", "withdrawn": "not_started"}.get(app.status, "waiting")
+        ap_detail = {"draft": "Being prepared", "awaiting_approval": "Waiting for trustee approval",
+                     "approved": "Approved by trustees: submit it through the Charity Commission's service",
+                     "submitted": f"Submitted {app.submitted_at:%d %b %Y}, reference {app.submission_reference}. Waiting for the Commission's decision" if app.submitted_at else "Submitted",
+                     "refused": "Not registered: see the Commission's decision", "withdrawn": "Withdrawn"}.get(app.status, app.status)
+    items.append({"key": "application", "label": "Registration application", "status": ap_status, "detail": ap_detail})
 
     deadlines = []
     registered = bool(p.already_registered) or reg_status == "registered"

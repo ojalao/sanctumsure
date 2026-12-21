@@ -40,7 +40,7 @@ def _profile_dict(p: ChurchProfile) -> dict:
 
 
 @router.get("/{org_id}/onboarding")
-def get_onboarding(org_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+def get_onboarding(org_id: uuid.UUID, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)) -> dict:
     org, p = _church(db, user, org_id, P.org_view)
     return {"steps": ONBOARDING_STEPS, "current_step": p.onboarding_step,
             "completed_at": p.onboarding_completed_at.isoformat() if p.onboarding_completed_at else None,
@@ -48,7 +48,7 @@ def get_onboarding(org_id: uuid.UUID, db: Session = Depends(get_db), user: User 
 
 
 @router.patch("/{org_id}/onboarding")
-def save_onboarding(org_id: uuid.UUID, body: OnboardingIn, request: Request, db: Session = Depends(get_db),
+def save_onboarding(org_id: uuid.UUID, body: OnboardingIn, request: Request, db: Session = Depends(get_db, scope="function"),
                     user: User = Depends(current_user)) -> dict:
     """Save progress on any step. Users can leave and return; nothing is lost."""
     org, p = _church(db, user, org_id, P.church_profile_edit)
@@ -71,7 +71,7 @@ def save_onboarding(org_id: uuid.UUID, body: OnboardingIn, request: Request, db:
 
 
 @router.post("/{org_id}/onboarding/complete")
-def complete_onboarding(org_id: uuid.UUID, request: Request, db: Session = Depends(get_db),
+def complete_onboarding(org_id: uuid.UUID, request: Request, db: Session = Depends(get_db, scope="function"),
                         user: User = Depends(current_user)) -> dict:
     org, p = _church(db, user, org_id, P.church_profile_edit)
     missing = missing_fields(p)
@@ -85,7 +85,7 @@ def complete_onboarding(org_id: uuid.UUID, request: Request, db: Session = Depen
 
 
 @router.get("/{org_id}/dashboard")
-def church_dashboard(org_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+def church_dashboard(org_id: uuid.UUID, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)) -> dict:
     org, _ = _church(db, user, org_id, P.org_view)
     return dashboard(db, org)
 
@@ -101,7 +101,7 @@ def _assessment_out(a: RegistrationAssessment) -> dict:
 
 
 @router.post("/{org_id}/assessments", status_code=201)
-def run_assessment(org_id: uuid.UUID, body: AssessmentIn, request: Request, db: Session = Depends(get_db),
+def run_assessment(org_id: uuid.UUID, body: AssessmentIn, request: Request, db: Session = Depends(get_db, scope="function"),
                    user: User = Depends(current_user)) -> dict:
     org, p = _church(db, user, org_id, P.assessment_run)
     answers = answers_from_profile(db, p) if body.use_profile else {}
@@ -128,7 +128,7 @@ def run_assessment(org_id: uuid.UUID, body: AssessmentIn, request: Request, db: 
 
 
 @router.get("/{org_id}/assessments")
-def list_assessments(org_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(current_user)) -> list[dict]:
+def list_assessments(org_id: uuid.UUID, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)) -> list[dict]:
     org, _ = _church(db, user, org_id, P.org_view)
     rows = db.scalars(select(RegistrationAssessment).where(RegistrationAssessment.organisation_id == org.id)
                       .order_by(RegistrationAssessment.assessed_at.desc())).all()
@@ -137,7 +137,7 @@ def list_assessments(org_id: uuid.UUID, db: Session = Depends(get_db), user: Use
 
 @router.post("/{org_id}/assessments/{assessment_id}/override")
 def override_assessment(org_id: uuid.UUID, assessment_id: uuid.UUID, body: OverrideIn, request: Request,
-                        db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+                        db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)) -> dict:
     """Authorised professionals may override with a documented reason. The engine's own result is kept."""
     org, _ = _church(db, user, org_id, P.assessment_override)
     a = db.get(RegistrationAssessment, assessment_id)
@@ -160,7 +160,7 @@ def override_assessment(org_id: uuid.UUID, assessment_id: uuid.UUID, body: Overr
 
 @router.get("/{org_id}/compliance/duties")
 def compliance_duties(org_id: uuid.UUID, year_end: date, gross_income: Decimal | None = None,
-                      gross_assets: Decimal | None = None, db: Session = Depends(get_db),
+                      gross_assets: Decimal | None = None, db: Session = Depends(get_db, scope="function"),
                       user: User = Depends(current_user)) -> dict:
     org, p = _church(db, user, org_id, P.finance_view)
     fy = db.scalars(select(FinancialYear).where(FinancialYear.organisation_id == org.id,
@@ -198,7 +198,7 @@ class FinancialYearIn(BaseModel):
 
 
 @router.put("/{org_id}/financial-years")
-def upsert_financial_year(org_id: uuid.UUID, body: FinancialYearIn, request: Request, db: Session = Depends(get_db),
+def upsert_financial_year(org_id: uuid.UUID, body: FinancialYearIn, request: Request, db: Session = Depends(get_db, scope="function"),
                           user: User = Depends(current_user)) -> dict:
     org, _ = _church(db, user, org_id, P.finance_edit)
     fy = db.scalars(select(FinancialYear).where(FinancialYear.organisation_id == org.id,
@@ -218,7 +218,7 @@ def upsert_financial_year(org_id: uuid.UUID, body: FinancialYearIn, request: Req
 
 
 @router.get("/{org_id}/financial-years")
-def list_financial_years(org_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(current_user)) -> list[dict]:
+def list_financial_years(org_id: uuid.UUID, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)) -> list[dict]:
     org, _ = _church(db, user, org_id, P.finance_view)
     rows = db.scalars(select(FinancialYear).where(FinancialYear.organisation_id == org.id)
                       .order_by(FinancialYear.year_end.desc())).all()
@@ -252,6 +252,7 @@ def _trustee_out(t: Trustee, can_private: bool) -> dict:
          "resignation_date": t.resignation_date.isoformat() if t.resignation_date else None, "status": t.status,
          "country_of_residence": t.country_of_residence, "previous_names": t.previous_names,
          "details_confirmed_at": t.details_confirmed_at.isoformat() if t.details_confirmed_at else None,
+         "has_account": t.user_id is not None,
          "field_classification": {"commission": COMMISSION_FIELDS, "private": sorted(PRIVATE_FIELDS)}}
     if can_private:
         d.update({"phone": t.phone, "date_of_birth": t.date_of_birth.isoformat() if t.date_of_birth else None,
@@ -260,7 +261,7 @@ def _trustee_out(t: Trustee, can_private: bool) -> dict:
 
 
 @router.get("/{org_id}/trustees")
-def list_trustees(org_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(current_user)) -> list[dict]:
+def list_trustees(org_id: uuid.UUID, db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)) -> list[dict]:
     org, roles = require(db, user.id, org_id, P.org_view)
     from app.security.rbac import permissions_for
     can_private = P.trustees_view_private in permissions_for(roles)
@@ -269,7 +270,7 @@ def list_trustees(org_id: uuid.UUID, db: Session = Depends(get_db), user: User =
 
 
 @router.post("/{org_id}/trustees", status_code=201)
-def add_trustee(org_id: uuid.UUID, body: TrusteeIn, request: Request, db: Session = Depends(get_db),
+def add_trustee(org_id: uuid.UUID, body: TrusteeIn, request: Request, db: Session = Depends(get_db, scope="function"),
                 user: User = Depends(current_user)) -> dict:
     org, _ = _church(db, user, org_id, P.trustees_manage)
     t = Trustee(organisation_id=org.id, **body.model_dump())

@@ -71,3 +71,20 @@ export async function apiUpload<T = unknown>(path: string, form: FormData, retry
   if (!r.ok) throw new ApiError(r.status, data?.detail ?? data);
   return data as T;
 }
+
+/** Authenticated file download (e.g. the application pack). The file never gets a public URL. */
+export async function downloadBlob(path: string, filename: string, retry = true): Promise<void> {
+  if (!accessToken && retry) await refresh();
+  const r = await fetch(path, { headers: accessToken ? { authorization: `Bearer ${accessToken}` } : {} });
+  if (r.status === 401 && retry && (await refresh())) return downloadBlob(path, filename, false);
+  if (!r.ok) {
+    const text = await r.text();
+    let detail: unknown = text;
+    try { detail = JSON.parse(text)?.detail ?? text; } catch { /* plain text */ }
+    throw new ApiError(r.status, detail);
+  }
+  const url = URL.createObjectURL(await r.blob());
+  const a = document.createElement("a");
+  a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
