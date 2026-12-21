@@ -146,5 +146,6 @@ def add_member(org_id, role, email=None):
         u = User(email=email, full_name=role, password_hash=hash_password(PASSWORD))
         db.add(u)
         db.flush()
-        db.add(Membership(user_id=u.id, organisation_id=uuid.UUID(str(org_id)), role=role))
+        db.add(Membership(user_id=u.id, organisation_id=uuid.UUID(str(org_id)), role=role,
+                          cascades=role in {"denomination_admin", "regional_admin", "platform_super_admin"}))
     return email

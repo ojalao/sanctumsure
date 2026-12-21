@@ -1,4 +1,4 @@
-# Security and data protection (Phase 3 state)
+# Security and data protection (Phase 4 state)
 
 ## Controls implemented
 
@@ -59,6 +59,14 @@
 - The application pack contains private trustee data, so it needs that permission, is served with `Cache-Control: no-store`, and every download is audited.
 - Bank account numbers are not collected.
 - Every request commits its transaction before the response is sent (`Depends(get_db, scope="function")`, enforced by a test), so a client is never told a change succeeded when it was not saved.
+
+### Denominational portal (Phase 4)
+
+- Three new tenant tables (`import_batches`, `support_assignments`, `org_messages`) with row-level security; a regional administrator only reaches their own region.
+- Uploaded registers: CSV or XLSX only, 5 MB and 5,000 rows maximum, parsed in memory (workbooks opened read-only, formulas not evaluated). The raw rows are deleted once the import is committed or cancelled.
+- AI column matching sends only the column headings, never cell values (contact names and emails stay in SanctumSure), and is logged.
+- Cross-tenant duplicate check uses a security-definer function that answers only "is this charity number already on the platform?"; it never reveals which church.
+- Exports contain no trustee personal data, neutralise spreadsheet formula injection (`=`, `+`, `-`, `@` prefixes), are served `no-store`, and are audited.
 
 ## Before production (tracked in the progress register)
 

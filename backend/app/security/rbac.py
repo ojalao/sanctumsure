@@ -71,6 +71,8 @@ class P(str, Enum):
     ai_settings = "documents.ai_settings"
     application_prepare = "application.prepare"
     application_submit = "application.record_submission"
+    bulk_import = "churches.bulk_import"
+    messages_send = "churches.message"
 
 
 _ALL = set(P)
@@ -84,9 +86,10 @@ ROLE_PERMISSIONS: dict[Role, set[P]] = {
     Role.platform_super_admin: _ALL - {P.rules_approve},
     Role.platform_support_admin: {P.org_view, P.users_view, P.rules_view, P.audit_view},
     Role.regulatory_admin: {P.rules_view, P.rules_propose, P.rules_approve, P.assessment_override},
-    Role.denomination_admin: (_CHURCH_RW | _DOCS_RW | _APP | {P.org_create_child, P.assessment_override}) - {P.trustees_view_private},
+    Role.denomination_admin: (_CHURCH_RW | _DOCS_RW | _APP | {P.org_create_child, P.assessment_override, P.bulk_import, P.messages_send}) - {P.trustees_view_private},
     Role.regional_admin: {P.org_view, P.org_edit, P.org_create_child, P.users_view, P.users_manage, P.assessment_run,
-                          P.finance_view, P.compliance_manage, P.rules_view, P.reports_view, P.docs_view, P.docs_view_confidential},
+                          P.finance_view, P.compliance_manage, P.rules_view, P.reports_view, P.docs_view, P.docs_view_confidential,
+                          P.bulk_import, P.messages_send},
     Role.church_admin: _CHURCH_RW | _DOCS_RW | _APP | {P.docs_view_restricted, P.ai_settings, P.application_submit},
     Role.church_trustee: {P.org_view, P.users_view, P.assessment_run, P.finance_view, P.application_approve,
                           P.rules_view, P.reports_view, P.docs_view, P.docs_view_confidential, P.docs_view_restricted},
