@@ -13,8 +13,10 @@ The product name is configuration (`PRODUCT_NAME`, `NEXT_PUBLIC_PRODUCT_NAME`).
 
 ## Status
 
-Phase 1 (foundation) and Phase 2 (document intelligence) are built and tested, with the
-eligibility engine and annual-reporting thresholds engine pulled forward. See [docs/02-progress-register.md](docs/02-progress-register.md).
+Phases 1 to 5 are built and tested: foundation, document intelligence, registration,
+the denomination portal, and annual compliance with governance, reminders and notifications.
+Run `python -m app.worker` beside the API to process uploads in the background and send
+reminders hourly (or run `python -m app.services.reminders` daily from a scheduler). See [docs/02-progress-register.md](docs/02-progress-register.md).
 
 ## Repository layout
 

@@ -53,12 +53,27 @@ Source: [How to register your charity (CC21b)](https://www.gov.uk/guidance/how-t
 
 False or misleading information to the Commission is an offence under section 60 of the Charities Act 2011; the declaration text says so.
 
+## Annual compliance rules (Phase 5, checked 21 December 2026)
+
+| Rule set | Rule | Value | Kind | Source |
+|---|---|---|---|---|
+| `annual_return.england_wales` v1 | Serious incident declaration in the annual return | income over £25,000 | Commission requirement | [How to report a serious incident](https://www.gov.uk/guidance/how-to-report-a-serious-incident-in-your-charity) |
+| `annual_return.england_wales` v1 | Examiner's or auditor's report uploaded with the accounts | when accounts are sent and must be examined or audited | Commission requirement | [Prepare a charity annual return](https://www.gov.uk/guidance/prepare-a-charity-annual-return) |
+| `governance.review_cycles` v1 | Safeguarding policy review | at least every 12 months, and after a serious incident | Commission guidance | [Safeguarding and protecting people](https://www.gov.uk/guidance/safeguarding-duties-for-charity-trustees) |
+| `governance.review_cycles` v1 | Other policy reviews | 12 months (church can shorten) | SanctumSure default | — |
+| `governance.review_cycles` v1 | Safeguarding training flag | older than 36 months | SanctumSure default; follow your denomination | — |
+| `governance.review_cycles` v1 | Review and expiry reminders | 60 and 30 days before, on the day, 14 days after | SanctumSure default | — |
+
+Filing deadlines, the annual return and accounts thresholds come from the existing `accounts.*` rule sets. Serious incident categories follow the Commission's guidance. SanctumSure never decides whether an incident must be reported; the trustees record their decision. Policy types say whether a written policy is a legal requirement (health and safety with five or more employees, per [HSE](https://www.hse.gov.uk/simple-health-safety/policy/index.htm); data protection under UK GDPR), Commission guidance (safeguarding) or good practice (the rest).
+
 ## Items needing verification before go-live
 
 1. Exact Schedule 2 list of the 1996 Regulations (guidance introduces some entries with "including").
 2. Whether the church exception can apply to a charitable company (engine returns "further assessment").
 3. Charitable company audit interaction with the Companies Act 2006 (Companies House deadlines not modelled).
 4. Wording of voluntary registration for charities under £5,000 (Commission: "exceptional circumstances").
+5. Whether a trustees' annual report is required from an excepted (unregistered) church; SanctumSure presents it as good practice only.
+6. The trustees' report headings are suggestions; check them against the Commission's reporting guidance (CC15d) for each size of charity.
 
 ## Changing a rule
 

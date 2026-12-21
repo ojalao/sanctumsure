@@ -154,4 +154,47 @@ REMINDERS_V1 = {
                 ("SanctumSure product specification", "https://www.gov.uk/government/publications/charity-accounts"))],
 }
 
-ALL_RULE_SETS = [REGISTRATION_V1, *ACCOUNT_SETS, REMINDERS_V1]
+SERIOUS_INCIDENTS = ("Charity Commission guidance: How to report a serious incident in your charity",
+                     "https://www.gov.uk/guidance/how-to-report-a-serious-incident-in-your-charity")
+PREPARE_RETURN = ("Charity Commission guidance: Prepare a charity annual return",
+                  "https://www.gov.uk/guidance/prepare-a-charity-annual-return")
+
+# Checked 21 December 2026. The annual return asks for a serious incident declaration from
+# charities with income over £25,000 (CIOs included on the same income test).
+ANNUAL_RETURN_V1 = {
+    "key": "annual_return.england_wales", "version": 1, "jurisdiction": "england_wales",
+    "title": "Annual return content", "effective_from": EPOCH, "effective_to": None,
+    "change_summary": "Serious incident declaration and document upload rules for the annual return.",
+    "rules": [
+        r("serious_incident_declaration_income_over", 25000,
+          "Charities with income over £25,000 must declare in the annual return that there were no serious incidents in the "
+          "year that should have been reported but were not.", GUIDANCE, SERIOUS_INCIDENTS),
+        r("examiner_report_with_accounts", True,
+          "Where accounts must be independently examined or audited, the examiner's or auditor's report is uploaded with them.",
+          GUIDANCE, PREPARE_RETURN),
+    ],
+}
+
+# Mostly platform defaults (not legal requirements); the safeguarding policy cycle is Commission
+# guidance. A church can shorten its own review cycle for other policies.
+GOVERNANCE_V1 = {
+    "key": "governance.review_cycles", "version": 1, "jurisdiction": "england_wales",
+    "title": "Governance review cycles (platform defaults)", "effective_from": EPOCH, "effective_to": None,
+    "change_summary": "Default review cycles for policies, insurance and safeguarding training reminders.",
+    "rules": [
+        r("policy_review_months", 12, "Suggested review cycle for other church policies. Good practice, not a legal requirement; "
+          "check the governing document and any denominational requirements.", OPTION,
+          ("SanctumSure product default", "https://www.gov.uk/guidance/safeguarding-duties-for-charity-trustees")),
+        r("safeguarding_policy_review_months", 12, "Safeguarding policies should be reviewed as necessary, always after a serious "
+          "incident and at least once a year.", GUIDANCE,
+          ("Charity Commission guidance: Safeguarding and protecting people for charities and trustees",
+           "https://www.gov.uk/guidance/safeguarding-duties-for-charity-trustees")),
+        r("safeguarding_training_refresh_months", 36, "Flag when the safeguarding lead's recorded training is older than this. "
+          "Platform default; follow your denomination's or training provider's refresher period.", OPTION,
+          ("SanctumSure product default", "https://www.gov.uk/guidance/safeguarding-duties-for-charity-trustees")),
+        r("review_reminder_offsets_days", [60, 30, 0, -14], "Reminders before (positive) and after (negative) a policy "
+          "review date or insurance expiry.", OPTION, ("SanctumSure product default", "https://www.gov.uk/guidance/safeguarding-duties-for-charity-trustees")),
+    ],
+}
+
+ALL_RULE_SETS = [REGISTRATION_V1, *ACCOUNT_SETS, REMINDERS_V1, ANNUAL_RETURN_V1, GOVERNANCE_V1]

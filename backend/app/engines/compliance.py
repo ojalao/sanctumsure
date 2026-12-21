@@ -136,3 +136,22 @@ def annual_duties(*, structure: str, registered: bool, gross_income: Decimal, gr
         notes.append("Charitable companies must also file accounts and a confirmation statement with Companies "
                      "House under the Companies Act 2006. Those deadlines are not calculated here yet.")
     return ComplianceResult(rule_set_key, rule_set_version, year_end, duties, notes)
+
+
+def return_requirements(*, registered: bool, gross_income: Decimal, duties: list[Duty], return_rules: dict[str, Any]) -> list[Duty]:
+    """Extra items the annual return asks for, from the 'annual_return' rule set."""
+    out: list[Duty] = []
+    if not registered:
+        return out
+    if _gt(gross_income, return_rules["serious_incident_declaration_income_over"]):
+        out.append(Duty("serious_incident_declaration", "Declare there were no unreported serious incidents", True,
+                        f"Income is over £{Decimal(str(return_rules['serious_incident_declaration_income_over'])):,.0f}, so the "
+                        "annual return asks the trustees to confirm there were no serious incidents in the year that should "
+                        "have been reported but were not.", ["serious_incident_declaration_income_over"]))
+    scrutiny = any(d.required and d.key in ("independent_examination", "audit") for d in duties)
+    sending = any(d.required and d.key == "submit_accounts_tar" for d in duties)
+    if scrutiny and sending and return_rules.get("examiner_report_with_accounts"):
+        out.append(Duty("examiner_report", "Upload the examiner's or auditor's report with the accounts", True,
+                        "The accounts must be independently examined or audited and are sent to the Commission, so the "
+                        "report goes with them.", ["examiner_report_with_accounts"]))
+    return out

@@ -9,3 +9,5 @@ from app.models.documents import CATEGORIES, CONFIDENTIALITY, AIProcessingLog, D
 from app.models.registration import (ApplicationApproval, ChurchActivity, NarrativeDraft,  # noqa: F401
                                      RegistrationApplication, TrusteeDeclaration)
 from app.models.denominations import ImportBatch, OrgMessage, SupportAssignment  # noqa: F401
+from app.models.compliance import (ComplianceApproval, ComplianceSettings, ComplianceYear, GovernancePolicy,  # noqa: F401
+                                   InsuranceRecord, PolicyReview, ReminderLog, RiskEntry, SafeguardingOversight, SeriousIncident)
