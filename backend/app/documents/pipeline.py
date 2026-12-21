@@ -25,7 +25,7 @@ from app.documents.scanner import scanner
 from app.documents.storage import storage
 from app.models import (AIProcessingLog, ChurchProfile, DocumentExtraction, DocumentRecord, DocumentVersion,
                         ExtractedField, FinancialYear)
-from app.services import audit
+from app.services import audit, billing
 
 log = logging.getLogger(__name__)
 
@@ -156,6 +156,9 @@ def _run_ai(db: Session, v: DocumentVersion, pages: list[dict]) -> ai_mod.AIResu
     prov = ai_mod.provider()
     prof = _church(db, v.organisation_id)
     if prov is None or prof is None or not prof.ai_extraction_enabled:
+        return None
+    if not billing.require_capacity(v.organisation_id, "ai_documents_per_month", soft=True):
+        log.info("AI reading skipped for %s: plan allowance used or subscription ended", v.id)
         return None
     red_pages, totals = [], {}
     for p in pages:

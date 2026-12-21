@@ -83,6 +83,16 @@ links to its source, and personal details are removed from questions before they
 `denomination.admin@demo.sanctumsure.example`. It deliberately includes duplicates, bad values and
 an unknown region; see `sample-data/README.md`.
 
+### Billing
+
+New churches get a 30-day trial. Card payments are off until `STRIPE_SECRET_KEY` and
+`STRIPE_WEBHOOK_SECRET` are set; until then platform administrators record subscriptions and
+invoices for customers paying by invoice. To switch cards on: create a product and monthly and
+yearly prices for each plan in Stripe, paste the price ids on Platform administration → Plans, and
+point a Stripe webhook at `https://<your-domain>/api/billing/webhook` with the events
+`checkout.session.completed`, `customer.subscription.*` and `invoice.*`. For local testing,
+`stripe listen --forward-to localhost:8000/api/billing/webhook` prints the webhook secret to use.
+
 ### Demo accounts (demonstration data only)
 
 All share the password `Demo-Password-2026!`. Every demo organisation is flagged `is_demo` and
@@ -92,15 +102,16 @@ shown with a "Demonstration data" label.
 |---|---|
 | church.admin@demo.sanctumsure.example | Church Administrator, Grace Baptist Church (excepted, £64k) |
 | denomination.admin@demo.sanctumsure.example | Denomination Administrator, Demo Baptist Association (2 regions, 3 churches) |
-| independent.admin@demo.sanctumsure.example | Church Administrator, independent church (onboarding not started) |
+| independent.admin@demo.sanctumsure.example | Church Administrator, independent church (onboarding not started, on a Starter trial) |
 | trustee1@church.example.org … trustee5@church.example.org | Grace Baptist trustees. Invite them from the Trustees page first; in development the invitation link is shown on screen instead of being emailed |
-| platform.admin@demo.sanctumsure.example | Platform Super Administrator |
+| platform.admin@demo.sanctumsure.example | Platform Super Administrator (Platform administration, plans, billing) |
+| support@demo.sanctumsure.example | Platform Support Administrator (support queue; view-only administration) |
 | rules.one@ / rules.two@demo.sanctumsure.example | Regulatory Administrators (two needed to approve a rule change) |
 
 ## Tests
 
 ```bash
-cd backend && pytest -q     # 90 tests: engines, auth, MFA, RBAC, RLS tenant isolation, documents, API flows
+cd backend && pytest -q     # 129 tests: engines, auth, MFA, RBAC, RLS tenant isolation, documents, API flows
 ```
 
 The tests run against a real PostgreSQL database as the RLS-restricted application role.

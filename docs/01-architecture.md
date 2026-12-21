@@ -58,7 +58,7 @@ of value and risk is:
 | LLM | Provider interface (Anthropic Claude by default, others pluggable) with zero-retention terms | Extraction, classification, drafting, RAG assistant. |
 | Search / RAG | PostgreSQL pgvector | Avoids another datastore at first. |
 | Email / SMS | Provider interface (e.g. Postmark/SES, Twilio) with a dev "outbox" table | Nothing is "sent" in dev; outbox is visible. |
-| Payments | Stripe Billing (Phase 7) | Subscriptions, trials, invoices, webhooks. |
+| Payments | Stripe Billing (Phase 7, built; off until keys are set) | Checkout, customer portal, subscriptions, invoices, signed webhooks. Invoice billing recorded by platform administrators as the alternative. |
 | Auth | First-party: Argon2id password hashing, short-lived JWT access tokens + rotating refresh tokens, TOTP MFA | Keeps tenant claims in our control; SSO (OIDC/SAML) can be added for denominations. |
 | Infra | Docker images, CI on GitHub Actions, IaC (Terraform) | Containerised deployment, dependency scanning (pip-audit, npm audit, Trivy). |
 

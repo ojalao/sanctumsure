@@ -4,15 +4,16 @@
     python -m app.seed.seed --demo     # plus clearly marked demonstration organisations
 """
 import argparse
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import select
 
 from app.db import system_session
-from app.models import (ChurchProfile, FinancialYear, Membership, Organisation, OrgType, RegulatoryRule,
-                        RegulatoryRuleSet, Trustee, User)
+from app.models import (ChurchProfile, FinancialYear, Membership, Organisation, OrgType, Plan, RegulatoryRule,
+                        RegulatoryRuleSet, Subscription, Trustee, User)
 from app.security.passwords import hash_password
 from app.seed.rules import ALL_RULE_SETS
+from app.services.billing import seed_plans, start_trial
 from app.services.regulatory import seed_knowledge
 
 DEMO_PASSWORD = "Demo-Password-2026!"
@@ -121,6 +122,19 @@ def seed_demo(db, root) -> None:
     iadmin = _user(db, "independent.admin@demo.sanctumsure.example", "Demo Independent Church Admin")
     _member(db, iadmin, indep, "church_admin")
 
+    # Demonstration subscriptions: the denomination pays by invoice; the independent church is on a trial.
+    support = _user(db, "support@demo.sanctumsure.example", "Demo Support Admin")
+    _member(db, support, root, "platform_support_admin")
+    db.flush()
+    now = datetime.now(UTC)
+    if not db.scalars(select(Subscription).where(Subscription.organisation_id == denom.id)).first():
+        plan = db.scalars(select(Plan).where(Plan.code == "denomination")).one()
+        db.add(Subscription(organisation_id=denom.id, plan_id=plan.id, interval="year", status="active",
+                            billing_method="manual", current_period_end=now + timedelta(days=300),
+                            cancel_at_period_end=False, notes="Demonstration subscription"))
+    if not db.scalars(select(Subscription).where(Subscription.organisation_id == indep.id)).first():
+        start_trial(db, indep.id, "starter", now - timedelta(days=12))
+
 
 def main() -> None:
     ap = argparse.ArgumentParser()
@@ -130,6 +144,7 @@ def main() -> None:
         root = seed_platform(db)
         n = seed_rules(db)
         k = seed_knowledge(db)
+        seed_plans(db)
         if a.demo:
             seed_demo(db, root)
     print(f"Seeded platform root, {n} new rule sets and {k} knowledge entries" + (" plus demo data" if a.demo else ""))

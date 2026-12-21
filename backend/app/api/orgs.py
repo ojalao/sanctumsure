@@ -12,7 +12,7 @@ from app.models import (ALLOWED_PARENTS, AuditLog, ChurchProfile, Invitation, Lo
                         OrgType, OutboxMessage, User)
 from app.security.passwords import new_token, token_digest
 from app.security.rbac import CASCADING_ROLES, GRANTABLE_BY, P, Role
-from app.services import audit
+from app.services import audit, billing
 from app.services.access import require, roles_for
 
 router = APIRouter(prefix="/api/orgs", tags=["organisations"])
@@ -47,6 +47,8 @@ def create_child(org_id: uuid.UUID, body: OrgCreateIn, request: Request, db: Ses
     child_type = OrgType(body.type)
     if parent.type not in ALLOWED_PARENTS[child_type]:
         raise HTTPException(422, f"A {child_type.value} cannot be created under a {parent.type.value}")
+    if child_type == OrgType.church:
+        billing.require_capacity(parent.id, "churches")
     child = Organisation(type=child_type, name=body.name, parent_id=parent.id, is_demo=parent.is_demo)
     db.add(child)
     db.flush()
@@ -87,6 +89,7 @@ def invite(org_id: uuid.UUID, body: InviteIn, request: Request, db: Session = De
     except ValueError:
         raise HTTPException(422, "Unknown role") from None
     _check_grant(roles, role)
+    billing.require_capacity(org.id, "users")
     raw = new_token()
     inv = Invitation(organisation_id=org.id, email=body.email, role=role.value, token_hash=token_digest(raw),
                      invited_by=user.id, access_expires_at=body.expires_at,

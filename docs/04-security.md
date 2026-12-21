@@ -68,6 +68,15 @@
 - Cross-tenant duplicate check uses a security-definer function that answers only "is this charity number already on the platform?"; it never reveals which church.
 - Exports contain no trustee personal data, neutralise spreadsheet formula injection (`=`, `+`, `-`, `@` prefixes), are served `no-store`, and are audited.
 
+### Billing and support (Phase 7)
+
+- Card details never reach SanctumSure: Stripe Checkout and the Stripe customer portal collect them. SanctumSure keeps Stripe customer and subscription ids, invoice totals and links.
+- Webhooks are accepted only with a valid Stripe signature (`STRIPE_WEBHOOK_SECRET`); each event id is stored first so a replayed event is ignored. The endpoint returns 404 when Stripe is not configured.
+- Subscriptions and invoices can be read by the organisation that holds them (row-level security) and changed only by the server or a platform super administrator. A church covered by its denomination sees the plan name only, never the denomination's invoices.
+- Manual subscription changes need a written reason and are audited.
+- Support requests are tenant data: a church sees only its own; support staff see requests (not church records). Internal notes are hidden from customers by a database policy, not just the screen. Customers are asked not to put trustee personal details or safeguarding information in requests.
+- The platform overview returns totals only, computed in a trusted session after the permission check.
+
 ## Before production (tracked in the progress register)
 
 httpOnly cookie sessions, Redis rate limiting, KMS-encrypted MFA secrets, enforced admin MFA, WAF,

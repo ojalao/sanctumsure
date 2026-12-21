@@ -13,3 +13,5 @@ from app.models.compliance import (ComplianceApproval, ComplianceSettings, Compl
                                    InsuranceRecord, PolicyReview, ReminderLog, RiskEntry, SafeguardingOversight, SeriousIncident)
 from app.models.regulatory import (AssistantQuery, KnowledgeChunk, RegulatoryReviewFlag,  # noqa: F401
                                    RegulatorySource, RegulatoryUpdate, SourceVersion)
+from app.models.billing import (Invoice, Plan, StripeEvent, Subscription, SupportMessage,  # noqa: F401
+                                 SupportTicket)
