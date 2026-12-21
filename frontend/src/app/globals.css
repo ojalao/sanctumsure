@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy-950: #071426;
+  --color-navy-900: #0b1f3a;
+  --color-navy-800: #13305a;
+  --color-navy-700: #1d4275;
+  --color-navy-100: #e6ecf5;
+  --color-navy-50: #f3f6fb;
+  --color-accent-700: #0f766e;
+  --color-accent-600: #0d9488;
+  --color-accent-50: #effcf9;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+body { background: var(--color-navy-50); color: var(--color-navy-950); }
+
+/* Visible focus for keyboard users (WCAG 2.2 focus appearance). */
+:focus-visible { outline: 3px solid var(--color-accent-600); outline-offset: 2px; border-radius: 4px; }
+
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition disabled:opacity-50; }
+@utility btn-primary { @apply btn bg-navy-900 text-white hover:bg-navy-800; }
+@utility btn-accent { @apply btn bg-accent-700 text-white hover:bg-accent-600; }
+@utility btn-ghost { @apply btn border border-navy-100 bg-white text-navy-900 hover:bg-navy-50; }
+@utility card { @apply rounded-xl border border-navy-100 bg-white p-5 shadow-sm; }
+@utility label { @apply mb-1 block text-sm font-medium text-navy-900; }
+@utility hint { @apply mt-1 text-xs text-slate-600; }
+@utility input { @apply w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm; }
+@utility h1 { @apply text-2xl font-bold text-navy-900; }
+@utility h2 { @apply text-lg font-semibold text-navy-900; }
