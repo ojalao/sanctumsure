@@ -1,8 +1,8 @@
-// Minimal API client. The access token lives in memory only; the refresh token
-// is kept in sessionStorage so a tab refresh keeps you signed in. See
-// docs/04-security.md: production moves refresh tokens to an httpOnly cookie.
+// Minimal API client. The access token lives in memory only. The refresh token is an httpOnly,
+// SameSite=Strict cookie scoped to /api/auth that page scripts can't read (see docs/04-security.md).
+// sessionStorage keeps only a "signed in" flag so a tab refresh knows to try the cookie.
 let accessToken: string | null = null;
-const RT = "ss_rt";
+const FLAG = "ss_signed_in";
 
 export class ApiError extends Error {
   constructor(public status: number, public detail: unknown) {
@@ -10,25 +10,30 @@ export class ApiError extends Error {
   }
 }
 
-export function setTokens(access: string | null, refresh?: string | null) {
+/** Store a new access token after sign-in. Pass null to forget the session in this tab. */
+export function setTokens(access: string | null) {
   accessToken = access;
   if (typeof window === "undefined") return;
-  if (refresh === null) sessionStorage.removeItem(RT);
-  else if (refresh) sessionStorage.setItem(RT, refresh);
+  if (access) sessionStorage.setItem(FLAG, "1");
+  else sessionStorage.removeItem(FLAG);
 }
 
 export function hasSession() {
-  return typeof window !== "undefined" && (!!accessToken || !!sessionStorage.getItem(RT));
+  return typeof window !== "undefined" && (!!accessToken || !!sessionStorage.getItem(FLAG));
 }
 
 async function refresh(): Promise<boolean> {
-  const rt = typeof window !== "undefined" ? sessionStorage.getItem(RT) : null;
-  if (!rt) return false;
-  const r = await fetch("/api/auth/refresh", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ refresh_token: rt }) });
-  if (!r.ok) { setTokens(null, null); return false; }
-  const j = await r.json();
-  setTokens(j.access_token, j.refresh_token);
+  if (typeof window === "undefined" || !sessionStorage.getItem(FLAG)) return false;
+  const r = await fetch("/api/auth/refresh", { method: "POST", credentials: "same-origin" });
+  if (!r.ok) { setTokens(null); return false; }
+  setTokens((await r.json()).access_token);
   return true;
+}
+
+/** Sign out: revokes this browser's session on the server and clears the cookie. */
+export async function signOutEverywhere(): Promise<void> {
+  await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => undefined);
+  setTokens(null);
 }
 
 export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown; params?: Record<string, string | number | undefined> } = {}, retry = true): Promise<T> {
@@ -43,6 +48,9 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
   if (r.status === 204) return undefined as T;
   const text = await r.text();
   const data = text ? JSON.parse(text) : undefined;
+  if (r.status === 403 && data?.detail?.code === "mfa_required" && typeof window !== "undefined" && !window.location.pathname.startsWith("/app/security")) {
+    window.location.assign("/app/security?mfa=required");
+  }
   if (!r.ok) throw new ApiError(r.status, data?.detail ?? data);
   return data as T;
 }

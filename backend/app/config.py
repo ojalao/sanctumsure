@@ -52,7 +52,14 @@ class Settings(BaseSettings):
     trial_plan_code: str = "starter"
     regulatory_monitor_interval_seconds: int = 86400
 
-    require_mfa_for_admins: bool = False  # set True in production
+    # Phase 8 hardening
+    require_mfa_for_admins: bool = False      # production refuses to start unless True
+    mfa_required_roles: str = ("platform_super_admin,platform_support_admin,regulatory_admin,"
+                               "denomination_admin,regional_admin")
+    field_encryption_key: str = "dev-only-field-key-change-me-0123456789"
+    redis_url: str | None = None              # shared rate limits; required in production
+    refresh_cookie_name: str = "ss_refresh"
+    refresh_token_in_body: bool = False       # True only for non-browser API clients in development
     cors_origins: str = "http://localhost:3000"
 
     @property
@@ -67,6 +74,12 @@ def get_settings() -> Settings:
         raise RuntimeError("JWT_SECRET must be set in production")
     if s.is_production and s.storage_encryption_key.startswith("dev-only"):
         raise RuntimeError("STORAGE_ENCRYPTION_KEY must be set in production")
+    if s.is_production and s.field_encryption_key.startswith("dev-only"):
+        raise RuntimeError("FIELD_ENCRYPTION_KEY must be set in production")
+    if s.is_production and not s.require_mfa_for_admins:
+        raise RuntimeError("Production requires REQUIRE_MFA_FOR_ADMINS=true")
+    if s.is_production and not s.redis_url:
+        raise RuntimeError("Production requires REDIS_URL so rate limits are shared between API instances")
     if s.is_production and s.scanner != "clamav":
         raise RuntimeError("Production requires SCANNER=clamav; the built-in scanner is for development only")
     return s

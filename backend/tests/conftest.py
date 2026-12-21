@@ -95,7 +95,7 @@ def signup(client, church_name="Test Church", name="Test Admin"):
                                               "church_name": church_name, "accept_terms": True})
     assert r.status_code == 201, r.text
     a = Actor(client, r.json()["access_token"], email)
-    a.refresh_token = r.json()["refresh_token"]
+    a.refresh_token = r.cookies.get("ss_refresh")  # httpOnly cookie, never in the body
     a.user_id = a.me()["id"]
     return a
 

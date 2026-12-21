@@ -23,7 +23,7 @@ export default function Login() {
         ? await api<T>("/api/auth/mfa/verify", { body: { challenge_token: challenge, code } }, false)
         : await api<T>("/api/auth/login", { body: { email, password } }, false);
       if (r.mfa_required) { setChallenge(r.challenge_token!); return; }
-      setTokens(r.access_token!, r.refresh_token!);
+      setTokens(r.access_token!);
       router.push("/app");
     } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
   }

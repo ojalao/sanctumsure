@@ -57,7 +57,7 @@ def test_mfa_enrol_and_login(client):
     a = signup(client)
     secret = a.post("/api/auth/mfa/setup").json()["secret"]
     assert a.post("/api/auth/mfa/enable", json={"code": "000000"}).status_code == 400
-    assert a.post("/api/auth/mfa/enable", json={"code": pyotp.TOTP(secret).now()}).status_code == 204
+    assert a.post("/api/auth/mfa/enable", json={"code": pyotp.TOTP(secret).now()}).status_code == 200
     r = client.post("/api/auth/login", json={"email": a.email, "password": PASSWORD}).json()
     assert r["mfa_required"] and r["access_token"] is None
     bad = client.post("/api/auth/mfa/verify", json={"challenge_token": r["challenge_token"], "code": "123456"})
@@ -79,7 +79,8 @@ def test_refresh_rotation_and_reuse_detection(client):
     a = signup(client)
     r1 = client.post("/api/auth/refresh", json={"refresh_token": a.refresh_token})
     assert r1.status_code == 200
-    new = r1.json()["refresh_token"]
+    new = r1.cookies.get("ss_refresh")
+    assert new and r1.json()["refresh_token"] is None
     # Reusing the old token revokes the whole family, including the new one.
     assert client.post("/api/auth/refresh", json={"refresh_token": a.refresh_token}).status_code == 401
     assert client.post("/api/auth/refresh", json={"refresh_token": new}).status_code == 401

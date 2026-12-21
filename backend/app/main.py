@@ -1,5 +1,6 @@
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
 from app.api import admin, auth, billing, support, churches, compliance, denominations, documents, governance, notifications, orgs, regulatory, registration, rules
 from app.config import get_settings
@@ -9,6 +10,7 @@ settings = get_settings()
 app = FastAPI(title=f"{settings.product_name} API", version="0.1.0",
               description=settings.product_tagline,
               docs_url=None if settings.is_production else "/api/docs", openapi_url="/api/openapi.json")
+app.add_middleware(GZipMiddleware, minimum_size=2048)  # large denomination dashboards shrink ~10x
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings.cors_origins.split(",")],
                    allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
@@ -20,6 +22,8 @@ async def security_headers(request: Request, call_next):  # noqa: ANN001
     resp.headers.setdefault("X-Frame-Options", "DENY")
     resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     resp.headers.setdefault("Cache-Control", "no-store")
+    # API responses are data, never pages: nothing in them may run or be framed.
+    resp.headers.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
     if settings.is_production:
         resp.headers.setdefault("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
     return resp

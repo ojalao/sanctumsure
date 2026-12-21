@@ -6,10 +6,12 @@ from dataclasses import dataclass
 import jwt
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.db import user_session
-from app.models import User, UserStatus
+from app.models import Membership, User, UserStatus
 from app.security.tokens import decode_token
 
 bearer = HTTPBearer(auto_error=False)
@@ -31,11 +33,28 @@ def get_principal(creds: HTTPAuthorizationCredentials | None = Depends(bearer)) 
     return Principal(uuid.UUID(payload["sub"]), bool(payload.get("mfa")))
 
 
-def get_db(principal: Principal = Depends(get_principal)) -> Iterator[Session]:
+# What an administrator who hasn't set up two-step verification can still reach.
+MFA_SETUP_PATHS = {"/api/auth/me", "/api/auth/mfa/setup", "/api/auth/mfa/enable", "/api/auth/logout"}
+
+
+def _enforce_admin_mfa(db: Session, principal: Principal, path: str) -> None:
+    s = get_settings()
+    if not s.require_mfa_for_admins or principal.mfa or path in MFA_SETUP_PATHS:
+        return
+    roles = [r.strip() for r in s.mfa_required_roles.split(",") if r.strip()]
+    if db.scalars(select(Membership.id).where(Membership.user_id == principal.user_id, Membership.status == "active",
+                                              Membership.role.in_(roles)).limit(1)).first():
+        raise HTTPException(status.HTTP_403_FORBIDDEN, {
+            "code": "mfa_required",
+            "message": "Your role needs two-step verification. Turn it on in Security, then carry on."})
+
+
+def get_db(request: Request, principal: Principal = Depends(get_principal)) -> Iterator[Session]:
     """One transaction per request. Always declare it with scope="function" so the commit happens
     before the response is sent: a client must never see success for a change that was not saved."""
     db = user_session(principal.user_id)
     try:
+        _enforce_admin_mfa(db, principal, request.url.path)
         yield db
         db.commit()
     except Exception:

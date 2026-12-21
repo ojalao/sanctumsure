@@ -1,6 +1,7 @@
 """Phase 3: the end-to-end Baptist church journey from the spec (section 24), plus the safeguards
 around declarations, drafting, approvals, submission and outcome."""
 import io
+from datetime import UTC, datetime
 import uuid
 import zipfile
 
@@ -284,3 +285,35 @@ def test_registered_application_has_nothing_outstanding_for_already_registered(b
         ap.status = "draft"
         assert any("already registered" in c.message for c in reg.completeness(db, ap).checks)
         db.rollback()
+
+
+def test_trustee_corrections_and_resignation(client):
+    from tests.conftest import add_member, login
+    a = signup(client)
+    cid = a.first_org()
+    t = a.post(f"/api/churches/{cid}/trustees", json={"full_name": "Grace Corrected", "email": "grace@church.example.org",
+                                                      "appointment_date": "2020-01-01", "date_of_birth": "1970-05-05"}).json()
+    from app.db import system_session
+    from app.models import Trustee
+    with system_session() as db:
+        db.get(Trustee, uuid.UUID(t["id"])).details_confirmed_at = datetime.now(UTC)
+    r = a.patch(f"/api/churches/{cid}/trustees/{t['id']}", json={"email": "grace.new@church.example.org"})
+    assert r.status_code == 200 and r.json()["email"] == "grace.new@church.example.org"
+    assert r.json()["details_confirmed_at"] is None  # Commission details changed: the trustee confirms again
+    assert a.patch(f"/api/churches/{cid}/trustees/{t['id']}", json={"resignation_date": "2019-01-01"}).status_code == 422
+    r = a.patch(f"/api/churches/{cid}/trustees/{t['id']}", json={"resignation_date": "2026-06-30"})
+    assert r.json()["status"] == "resigned" and r.json()["resignation_date"] == "2026-06-30"
+    assert "0 recorded" in next(i for i in a.get(f"/api/churches/{cid}/dashboard").json()["items"] if i["key"] == "trustees")["detail"]
+    sec = login(client, add_member(cid, "church_secretary"))
+    assert sec.patch(f"/api/churches/{cid}/trustees/{t['id']}", json={"trustee_role": "Treasurer"}).status_code == 200
+    # A denomination administrator manages trustees but can't see or change private details.
+    from tests.conftest import make_denomination
+    did, demail = make_denomination("Trustee Edit Denomination")
+    d = login(client, demail)
+    child = d.post(f"/api/orgs/{did}/children", json={"type": "church", "name": "Child Church"}).json()["id"]
+    ct = d.post(f"/api/churches/{child}/trustees", json={"full_name": "Child Trustee"}).json()
+    assert d.patch(f"/api/churches/{child}/trustees/{ct['id']}", json={"date_of_birth": "1971-01-01"}).status_code == 403
+    assert d.patch(f"/api/churches/{child}/trustees/{ct['id']}", json={"trustee_role": "Chair"}).status_code == 200
+    other = signup(client)
+    assert other.patch(f"/api/churches/{cid}/trustees/{t['id']}", json={"trustee_role": "X"}).status_code in (403, 404)
+    assert other.patch(f"/api/churches/{other.first_org()}/trustees/{t['id']}", json={"trustee_role": "X"}).status_code == 404

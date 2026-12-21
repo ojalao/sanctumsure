@@ -1,4 +1,5 @@
 """Church onboarding, dashboard and status calculations."""
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
@@ -8,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.engines.compliance import filing_deadline
 from app.models import (AuditLog, ChurchProfile, FinancialYear, Organisation, RegistrationApplication,
                         RegistrationAssessment, RegulatoryReviewFlag, Trustee, User)
-from app.services.documents import key_document_status
+from app.services.documents import key_document_status, key_document_status_from, live_documents_bulk
 from app.services.rules import RuleSetNotFound, accounts_key_for, active_rule_set
 
 ONBOARDING_STEPS = [
@@ -71,12 +72,84 @@ def _light(status: str) -> str:
     return {"done": "green", "waiting": "amber", "outstanding": "red", "not_started": "grey"}[status]
 
 
-def dashboard(db: Session, org: Organisation, today: date | None = None) -> dict:
+@dataclass
+class ChurchBatch:
+    """Everything dashboard() reads, loaded for many churches at once. A denomination with thousands
+    of churches is then a dozen queries instead of a dozen per church (see docs/07-performance.md)."""
+    profiles: dict = field(default_factory=dict)
+    orgs: dict = field(default_factory=dict)
+    assessments: dict = field(default_factory=dict)
+    trustees: dict = field(default_factory=dict)
+    documents: dict = field(default_factory=dict)
+    applications: dict = field(default_factory=dict)
+    compliance_years: dict = field(default_factory=dict)
+    open_flags: dict = field(default_factory=dict)
+    _rules: dict = field(default_factory=dict)
+
+    def rule_set(self, db: Session, key: str, on: date):
+        k = (key, on)
+        if k not in self._rules:
+            try:
+                self._rules[k] = active_rule_set(db, key, on)
+            except RuleSetNotFound as e:
+                self._rules[k] = e
+        v = self._rules[k]
+        if isinstance(v, RuleSetNotFound):
+            raise v
+        return v
+
+
+def load_batch(db: Session, orgs: list[Organisation], known: dict | None = None) -> ChurchBatch:
+    from app.models import ComplianceYear
+    ids = [o.id for o in orgs]
+    b = ChurchBatch(orgs=dict(known or {}))
+    b.orgs.update({o.id: o for o in orgs})
+    if not ids:
+        return b
+    b.profiles = {p.organisation_id: p for p in db.scalars(select(ChurchProfile).where(ChurchProfile.organisation_id.in_(ids)))}
+    parent_ids = {o.parent_id for o in orgs if o.parent_id and o.parent_id not in b.orgs}
+    if parent_ids:
+        b.orgs.update({o.id: o for o in db.scalars(select(Organisation).where(Organisation.id.in_(parent_ids)))})
+    for a in db.scalars(select(RegistrationAssessment).where(RegistrationAssessment.organisation_id.in_(ids),
+                                                            RegistrationAssessment.is_current.is_(True))
+                        .order_by(RegistrationAssessment.assessed_at)):
+        b.assessments[a.organisation_id] = a  # latest wins, as in current_assessment()
+    for t in db.scalars(select(Trustee).where(Trustee.organisation_id.in_(ids), Trustee.status == "active")):
+        b.trustees.setdefault(t.organisation_id, []).append(t)
+    b.documents = live_documents_bulk(db, ids)
+    for ap in db.scalars(select(RegistrationApplication).where(RegistrationApplication.organisation_id.in_(ids))
+                         .order_by(RegistrationApplication.created_at)):
+        b.applications[ap.organisation_id] = ap
+    for cy in db.scalars(select(ComplianceYear).where(ComplianceYear.organisation_id.in_(ids)).order_by(ComplianceYear.year_end)):
+        b.compliance_years.setdefault(cy.organisation_id, []).append(cy)
+    b.open_flags = dict(db.execute(select(RegulatoryReviewFlag.organisation_id, func.count()).where(
+        RegulatoryReviewFlag.organisation_id.in_(ids), RegulatoryReviewFlag.status == "open")
+        .group_by(RegulatoryReviewFlag.organisation_id)).all())
+    return b
+
+
+def _current_compliance_year(years: list):
+    open_years = [y for y in years if y.status != "archived"]
+    if open_years:
+        return open_years[0]
+    return years[-1] if years else None
+
+
+def dashboard(db: Session, org: Organisation, today: date | None = None, batch: ChurchBatch | None = None) -> dict:
+    """The church's status. With a batch (denomination views) nothing is queried per church and
+    recent activity is left out."""
     today = today or datetime.now(UTC).date()
-    p: ChurchProfile = db.get(ChurchProfile, org.id)
-    parent = db.get(Organisation, org.parent_id) if org.parent_id else None
-    a = current_assessment(db, org.id)
-    trustees = db.scalars(select(Trustee).where(Trustee.organisation_id == org.id, Trustee.status == "active")).all()
+    if batch is not None:
+        p: ChurchProfile = batch.profiles[org.id]
+        parent = batch.orgs.get(org.parent_id) if org.parent_id else None
+        a = batch.assessments.get(org.id)
+        trustees = batch.trustees.get(org.id, [])
+    else:
+        p = db.get(ChurchProfile, org.id)
+        parent = db.get(Organisation, org.parent_id) if org.parent_id else None
+        a = current_assessment(db, org.id)
+        trustees = db.scalars(select(Trustee).where(Trustee.organisation_id == org.id, Trustee.status == "active")).all()
+    rule_set = (lambda k, on: batch.rule_set(db, k, on)) if batch is not None else (lambda k, on: active_rule_set(db, k, on))
     missing = missing_fields(p)
     items = []
 
@@ -105,7 +178,7 @@ def dashboard(db: Session, org: Organisation, today: date | None = None) -> dict
     items.append({"key": "trustees", "label": "Trustee information", "status": tr,
                   "detail": f"{len(trustees)} recorded, {confirmed} confirmed" + (f" (expected {expected})" if expected else "")})
 
-    keys = key_document_status(db, org.id)
+    keys = key_document_status_from(batch.documents.get(org.id, [])) if batch is not None else key_document_status(db, org.id)
     verified = sum(k["status"] == "verified" for k in keys)
     held = sum(k["status"] != "missing" for k in keys)
     if verified == len(keys):
@@ -118,8 +191,9 @@ def dashboard(db: Session, org: Organisation, today: date | None = None) -> dict
                   "detail": f"{verified} of {len(keys)} verified" + (f", {held - verified} awaiting review" if held > verified else ""),
                   "missing": [k["label"] for k in keys if k["status"] == "missing"]})
     reg_status = p.registration_status
-    app = db.scalars(select(RegistrationApplication).where(RegistrationApplication.organisation_id == org.id)
-                     .order_by(RegistrationApplication.created_at.desc())).first()
+    app = batch.applications.get(org.id) if batch is not None else db.scalars(
+        select(RegistrationApplication).where(RegistrationApplication.organisation_id == org.id)
+        .order_by(RegistrationApplication.created_at.desc())).first()
     if reg_status == "registered":
         ap_status, ap_detail = "done", f"Registered, charity number {p.charity_number}"
     elif app is None:
@@ -138,9 +212,12 @@ def dashboard(db: Session, org: Organisation, today: date | None = None) -> dict
     fye = last_year_end(p, today)
     from app.models import ComplianceYear
     from app.services.compliance import traffic_light
-    cy = db.scalars(select(ComplianceYear).where(ComplianceYear.organisation_id == org.id, ComplianceYear.status != "archived")
-                    .order_by(ComplianceYear.year_end)).first() or db.scalars(
-        select(ComplianceYear).where(ComplianceYear.organisation_id == org.id).order_by(ComplianceYear.year_end.desc())).first()
+    if batch is not None:
+        cy = _current_compliance_year(batch.compliance_years.get(org.id, []))
+    else:
+        cy = db.scalars(select(ComplianceYear).where(ComplianceYear.organisation_id == org.id, ComplianceYear.status != "archived")
+                        .order_by(ComplianceYear.year_end)).first() or db.scalars(
+            select(ComplianceYear).where(ComplianceYear.organisation_id == org.id).order_by(ComplianceYear.year_end.desc())).first()
     compliance = {"key": "annual_compliance", "label": "Annual compliance", "status": "not_started",
                   "detail": "Starts once the church is registered" if not registered else "Financial year end not set"}
     if cy is not None:
@@ -152,7 +229,7 @@ def dashboard(db: Session, org: Organisation, today: date | None = None) -> dict
                               "days": days, "status": _light("outstanding" if days < 0 else "waiting")})
     elif fye:
         try:
-            rs = active_rule_set(db, accounts_key_for(p.legal_structure), fye)
+            rs = rule_set(accounts_key_for(p.legal_structure), fye)
             months = int(rs.values()["filing_deadline_months"])
             due = filing_deadline(fye, months)
             if registered:
@@ -168,7 +245,7 @@ def dashboard(db: Session, org: Organisation, today: date | None = None) -> dict
     if outcome == "currently_excepted_prepare_for_2031":
         end = date.fromisoformat("2031-03-31")
         try:
-            end = date.fromisoformat(active_rule_set(db, "registration.england_wales", today).values()["church_exception_end_date"])
+            end = date.fromisoformat(rule_set("registration.england_wales", today).values()["church_exception_end_date"])
         except RuleSetNotFound:
             pass
         deadlines.append({"title": "Church exception from registration ends", "due": end.isoformat(),
@@ -180,9 +257,9 @@ def dashboard(db: Session, org: Organisation, today: date | None = None) -> dict
     for i in items:
         i["light"] = _light(i["status"])
 
-    activity = db.scalars(select(AuditLog).where(AuditLog.organisation_id == org.id)
-                          .order_by(AuditLog.created_at.desc()).limit(10)).all()
-    actor_names = {u.id: u.full_name for u in db.scalars(select(User).where(User.id.in_({x.actor_user_id for x in activity if x.actor_user_id})))}
+    activity = [] if batch is not None else db.scalars(select(AuditLog).where(AuditLog.organisation_id == org.id)
+                                                        .order_by(AuditLog.created_at.desc()).limit(10)).all()
+    actor_names = {u.id: u.full_name for u in db.scalars(select(User).where(User.id.in_({x.actor_user_id for x in activity if x.actor_user_id})))} if activity else {}
     return {
         "church": {"id": str(org.id), "name": org.name, "legal_name": p.legal_name,
                    "denomination": p.denomination_name or ("Independent" if p.is_independent else None),
@@ -195,8 +272,9 @@ def dashboard(db: Session, org: Organisation, today: date | None = None) -> dict
         "items": items,
         "outstanding_information": missing,
         "upcoming_deadlines": sorted(deadlines, key=lambda d: d["due"]),
-        "regulatory_flags_open": db.scalar(select(func.count()).select_from(RegulatoryReviewFlag).where(
-            RegulatoryReviewFlag.organisation_id == org.id, RegulatoryReviewFlag.status == "open")) or 0,
+        "regulatory_flags_open": batch.open_flags.get(org.id, 0) if batch is not None else (db.scalar(
+            select(func.count()).select_from(RegulatoryReviewFlag).where(
+                RegulatoryReviewFlag.organisation_id == org.id, RegulatoryReviewFlag.status == "open")) or 0),
         "recent_activity": [{"at": x.created_at.isoformat(), "action": x.action,
                              "actor": actor_names.get(x.actor_user_id, "System")} for x in activity],
     }

@@ -21,8 +21,8 @@ from app.security.rbac import CASCADING_ROLES, P, Role, permissions_for
 from app.services import audit, billing
 from app.services import imports as imp
 from app.services.access import require
-from app.services.church import dashboard
-from app.services.documents import key_document_status
+from app.services.church import dashboard, load_batch
+from app.services.documents import key_document_status_from
 
 router = APIRouter(prefix="/api/denominations", tags=["denominations"])
 imports_router = APIRouter(prefix="/api/imports", tags=["denominations"])
@@ -62,12 +62,14 @@ def _church_rows(db: Session, org: Organisation) -> tuple[dict, list[dict]]:
                 SupportAssignment.organisation_id.in_(ids), SupportAssignment.ended_at.is_(None))).all():
             support[s.organisation_id] = {"user_id": str(u.id), "name": u.full_name, "note": s.note}
     rows = []
+    batch = load_batch(db, churches, units)
+    churches = [c for c in churches if c.id in batch.profiles]  # a church mid-creation has no profile yet
     for c in churches:
-        d = dashboard(db, c)
-        p: ChurchProfile = db.get(ChurchProfile, c.id)
+        d = dashboard(db, c, batch=batch)
+        p: ChurchProfile = batch.profiles[c.id]
         outcome = d["eligibility"]["outcome"]
         a = apps.get(c.id)
-        docs = key_document_status(db, c.id)
+        docs = key_document_status_from(batch.documents.get(c.id, []))
         missing_docs = [k["label"] for k in docs if k["status"] != "verified"]
         parent = units.get(c.parent_id)
         grand = units.get(parent.parent_id) if parent and parent.parent_id in units else None
