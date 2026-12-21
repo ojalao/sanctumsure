@@ -201,6 +201,12 @@ class FinancialYearIn(BaseModel):
 def upsert_financial_year(org_id: uuid.UUID, body: FinancialYearIn, request: Request, db: Session = Depends(get_db, scope="function"),
                           user: User = Depends(current_user)) -> dict:
     org, _ = _church(db, user, org_id, P.finance_edit)
+    from app.models import ComplianceYear
+    cy = db.scalars(select(ComplianceYear).where(ComplianceYear.organisation_id == org.id,
+                                                 ComplianceYear.year_end == body.year_end)).first()
+    if cy and cy.status != "open":
+        raise HTTPException(409, "This year's figures are locked while the trustees approve them or after the year is complete. "
+                                 "Withdraw the approval request to change them.")
     fy = db.scalars(select(FinancialYear).where(FinancialYear.organisation_id == org.id,
                                                 FinancialYear.year_end == body.year_end)).first()
     if not fy:

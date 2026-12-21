@@ -135,17 +135,29 @@ def dashboard(db: Session, org: Organisation, today: date | None = None) -> dict
     deadlines = []
     registered = bool(p.already_registered) or reg_status == "registered"
     fye = last_year_end(p, today)
+    from app.models import ComplianceYear
+    from app.services.compliance import traffic_light
+    cy = db.scalars(select(ComplianceYear).where(ComplianceYear.organisation_id == org.id, ComplianceYear.status != "archived")
+                    .order_by(ComplianceYear.year_end)).first() or db.scalars(
+        select(ComplianceYear).where(ComplianceYear.organisation_id == org.id).order_by(ComplianceYear.year_end.desc())).first()
     compliance = {"key": "annual_compliance", "label": "Annual compliance", "status": "not_started",
                   "detail": "Starts once the church is registered" if not registered else "Financial year end not set"}
-    if fye:
+    if cy is not None:
+        compliance["status"], compliance["detail"] = traffic_light(cy, today)
+        compliance["year_id"] = str(cy.id)
+        if cy.deadline and cy.status not in ("submitted", "archived"):
+            days = (cy.deadline - today).days
+            deadlines.append({"title": f"Annual return and accounts (year ended {cy.year_end:%d %b %Y})", "due": cy.deadline.isoformat(),
+                              "days": days, "status": _light("outstanding" if days < 0 else "waiting")})
+    elif fye:
         try:
             rs = active_rule_set(db, accounts_key_for(p.legal_structure), fye)
             months = int(rs.values()["filing_deadline_months"])
             due = filing_deadline(fye, months)
             if registered:
                 days = (due - today).days
-                compliance["status"] = "outstanding" if days < 0 else ("waiting" if days <= 90 else "done")
-                compliance["detail"] = f"Annual return for year ended {fye:%d %b %Y} due {due:%d %b %Y}"
+                compliance["status"] = "outstanding" if days < 0 else "waiting"
+                compliance["detail"] = f"Annual return for year ended {fye:%d %b %Y} due {due:%d %b %Y}. Open the year to start"
                 deadlines.append({"title": "Annual return and accounts", "due": due.isoformat(), "days": days,
                                   "status": _light(compliance["status"])})
         except RuleSetNotFound:
