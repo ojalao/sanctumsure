@@ -140,9 +140,11 @@ export default function Admin() {
   return (
     <div className="space-y-5">
       <div><h1 className="h1">Platform administration</h1><p className="mt-1 text-sm text-slate-700">Totals across all customers. Church records themselves stay private to each church; nothing here opens them.</p></div>
-      <div role="tablist" className="flex gap-2 border-b">
-        {(["overview", "customers", "plans"] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-          className={`px-3 py-2 text-sm capitalize ${tab === t ? "border-b-2 border-accent-700 font-semibold" : ""}`}>{t}</button>)}
+      <div className="flex flex-wrap items-center gap-2 border-b">
+        <div role="tablist" aria-label="Administration sections" className="flex gap-2">
+          {(["overview", "customers", "plans"] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
+            className={`px-3 py-2 text-sm capitalize ${tab === t ? "border-b-2 border-accent-700 font-semibold" : ""}`}>{t}</button>)}
+        </div>
         <Link href="/app/support" className="ml-auto px-3 py-2 text-sm underline">Support queue ({ov.support.open} open)</Link>
       </div>
       {err && <Alert kind="error">{err}</Alert>}

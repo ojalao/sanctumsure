@@ -267,3 +267,31 @@ def test_new_tables_are_isolated_at_database_level(client, denom):
     finally:
         db.rollback()
         db.close()
+
+
+def test_bulk_dashboard_matches_single_church_dashboard(client):
+    """The denomination view loads every church's data in bulk; it must give the same answer as the
+    church's own dashboard (apart from recent activity, which it leaves out)."""
+    from datetime import date
+
+    from sqlalchemy import select
+
+    from app.db import system_session
+    from app.models import Organisation, OrgType
+    from app.services.church import dashboard, load_batch
+    did, demail = make_denomination("Bulk Equivalence Denomination")
+    d = login(client, demail)
+    ids = [d.post(f"/api/orgs/{did}/children", json={"type": "church", "name": f"Bulk {i}"}).json()["id"] for i in range(3)]
+    admin = login(client, add_member(ids[0], "church_admin"))
+    admin.put(f"/api/churches/{ids[0]}/profile", json={"legal_name": "Bulk 0", "estimated_annual_income": 64000,
+                                                      "financial_year_end_month": 3, "financial_year_end_day": 31})
+    admin.post(f"/api/churches/{ids[0]}/trustees", json={"full_name": "A Trustee", "trustee_role": "Chair"})
+    with system_session() as db:
+        churches = db.scalars(select(Organisation).where(Organisation.type == OrgType.church)).all()
+        batch = load_batch(db, churches)
+        for c in churches:
+            if c.id not in batch.profiles:
+                continue
+            one, many = dashboard(db, c, today=date(2026, 12, 21)), dashboard(db, c, today=date(2026, 12, 21), batch=batch)
+            one.pop("recent_activity"), many.pop("recent_activity")
+            assert one == many, c.name
