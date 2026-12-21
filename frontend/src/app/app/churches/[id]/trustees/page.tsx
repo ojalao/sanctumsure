@@ -1,10 +1,36 @@
 "use client";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Alert, Field, Loading, StatusBadge } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
 import { useChurchId } from "@/lib/useChurchId";
 
-type Trustee = { id: string; full_name: string; email: string | null; trustee_role: string | null; appointment_date: string | null; country_of_residence: string | null; details_confirmed_at: string | null; has_account?: boolean; date_of_birth?: string | null; home_address?: string | null };
+type Trustee = { id: string; full_name: string; email: string | null; trustee_role: string | null; appointment_date: string | null; resignation_date: string | null; status: string; country_of_residence: string | null; details_confirmed_at: string | null; has_account?: boolean; date_of_birth?: string | null; home_address?: string | null };
+
+function TrusteeEditor({ t, churchId, canPrivate, onDone }: { t: Trustee; churchId: string; canPrivate: boolean; onDone: (msg: string | null) => void }) {
+  const [e, setE] = useState({ full_name: t.full_name, email: t.email ?? "", trustee_role: t.trustee_role ?? "", appointment_date: t.appointment_date ?? "",
+    country_of_residence: t.country_of_residence ?? "", resignation_date: t.resignation_date ?? "", ...(canPrivate ? { date_of_birth: t.date_of_birth ?? "", home_address: t.home_address ?? "" } : {}) });
+  const [err, setErr] = useState<string | null>(null);
+  const save = async (ev: React.FormEvent) => {
+    ev.preventDefault(); setErr(null);
+    try {
+      await api(`/api/churches/${churchId}/trustees/${t.id}`, { method: "PATCH", body: Object.fromEntries(Object.entries(e).map(([k, v]) => [k, v || null])) });
+      onDone(e.resignation_date ? `${t.full_name}'s resignation is recorded.` : "Trustee details saved. If you changed details the Commission needs, the trustee will be asked to confirm them again.");
+    } catch (x) { setErr(errorText(x)); }
+  };
+  const field = (k: keyof typeof e, label: string, type = "text") => (
+    <Field id={`e-${t.id}-${k}`} label={label}><input id={`e-${t.id}-${k}`} type={type} className="input" value={e[k] ?? ""} onChange={(x) => setE({ ...e, [k]: x.target.value })} /></Field>);
+  return (
+    <form onSubmit={save} className="grid gap-3 bg-navy-50 p-3 md:grid-cols-3">
+      {err && <div className="md:col-span-3"><Alert kind="error">{err}</Alert></div>}
+      {field("full_name", "Full legal name")}{field("email", "Email", "email")}{field("trustee_role", "Role")}
+      {field("appointment_date", "Appointed", "date")}{field("country_of_residence", "Country of residence")}
+      {field("resignation_date", "Resigned on (leave empty if still serving)", "date")}
+      {canPrivate && field("date_of_birth" as keyof typeof e, "Date of birth (private)", "date")}
+      {canPrivate && <div className="md:col-span-2">{field("home_address" as keyof typeof e, "Home address (private)")}</div>}
+      <div className="flex gap-2 md:col-span-3"><button className="btn-primary" type="submit">Save</button><button type="button" className="btn-ghost" onClick={() => onDone(null)}>Cancel</button></div>
+    </form>
+  );
+}
 const EMPTY = { full_name: "", email: "", trustee_role: "Trustee", appointment_date: "", date_of_birth: "", home_address: "", country_of_residence: "United Kingdom" };
 
 export default function Trustees() {
@@ -13,6 +39,7 @@ export default function Trustees() {
   const [f, setF] = useState(EMPTY);
   const [err, setErr] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const load = () => api<Trustee[]>(`/api/churches/${id}/trustees`).then(setRows).catch((e) => setErr(errorText(e)));
   useEffect(() => { load(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   async function add(e: React.FormEvent) {
@@ -37,10 +64,12 @@ export default function Trustees() {
       <div className="overflow-x-auto rounded-xl border border-navy-100 bg-white">
         <table className="w-full text-left text-sm">
           <caption className="sr-only">Trustee register</caption>
-          <thead className="bg-navy-50 text-navy-900"><tr><th className="p-3">Name</th><th className="p-3">Role</th><th className="p-3">Appointed</th><th className="p-3">Lives in</th>{canPrivate && <th className="p-3">Date of birth (private)</th>}<th className="p-3">Status</th><th className="p-3">Account</th></tr></thead>
+          <thead className="bg-navy-50 text-navy-900"><tr><th className="p-3">Name</th><th className="p-3">Role</th><th className="p-3">Appointed</th><th className="p-3">Lives in</th>{canPrivate && <th className="p-3">Date of birth (private)</th>}<th className="p-3">Status</th><th className="p-3">Account</th><th className="p-3"><span className="sr-only">Edit</span></th></tr></thead>
           <tbody>{rows.map((t) => (
-            <tr key={t.id} className="border-t border-navy-100"><td className="p-3 font-medium">{t.full_name}<br /><span className="text-xs text-slate-600">{t.email}</span></td><td className="p-3">{t.trustee_role}</td><td className="p-3">{t.appointment_date ?? "Not recorded"}</td><td className="p-3">{t.country_of_residence ?? "Not recorded"}</td>{canPrivate && <td className="p-3">{t.date_of_birth ?? "Not recorded"}</td>}<td className="p-3"><StatusBadge light={t.details_confirmed_at ? "green" : "amber"} text={t.details_confirmed_at ? "Confirmed by trustee" : "Awaiting trustee confirmation"} /></td><td className="p-3">{t.has_account ? "Has an account" : t.email ? <button className="text-sm underline" onClick={() => invite(t)} aria-label={`Invite ${t.full_name}`}>Invite</button> : <span className="text-xs text-slate-600">Add an email to invite</span>}</td></tr>
-          ))}{rows.length === 0 && <tr><td className="p-3" colSpan={7}>No trustees recorded yet.</td></tr>}</tbody>
+            <Fragment key={t.id}><tr className={`border-t border-navy-100 ${t.status === "resigned" ? "text-slate-500" : ""}`}><td className="p-3 font-medium">{t.full_name}<br /><span className="text-xs text-slate-600">{t.email}</span></td><td className="p-3">{t.trustee_role}</td><td className="p-3">{t.appointment_date ?? "Not recorded"}</td><td className="p-3">{t.country_of_residence ?? "Not recorded"}</td>{canPrivate && <td className="p-3">{t.date_of_birth ?? "Not recorded"}</td>}<td className="p-3">{t.status === "resigned" ? <StatusBadge light="grey" text={`Resigned ${t.resignation_date ?? ""}`} /> : <StatusBadge light={t.details_confirmed_at ? "green" : "amber"} text={t.details_confirmed_at ? "Confirmed by trustee" : "Awaiting trustee confirmation"} />}</td><td className="p-3">{t.has_account ? "Has an account" : t.status === "resigned" ? <span className="text-xs">—</span> : t.email ? <button className="text-sm underline" onClick={() => invite(t)} aria-label={`Invite ${t.full_name}`}>Invite</button> : <span className="text-xs text-slate-600">Add an email to invite</span>}</td>
+              <td className="p-3"><button className="text-sm underline" aria-expanded={editing === t.id} aria-label={`Edit ${t.full_name}`} onClick={() => setEditing(editing === t.id ? null : t.id)}>Edit</button></td></tr>
+              {editing === t.id && <tr><td colSpan={8}><TrusteeEditor t={t} churchId={id} canPrivate={canPrivate} onDone={(m) => { setEditing(null); if (m) { setMsg(m); load(); } }} /></td></tr>}</Fragment>
+          ))}{rows.length === 0 && <tr><td className="p-3" colSpan={8}>No trustees recorded yet.</td></tr>}</tbody>
         </table>
       </div>
       <form onSubmit={add} className="card grid gap-4 sm:grid-cols-2">

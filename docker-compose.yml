@@ -5,16 +5,19 @@ services:
     environment: { POSTGRES_PASSWORD: postgres }
     volumes: [ "./deploy/init-db.sql:/docker-entrypoint-initdb.d/init.sql:ro", "pgdata:/var/lib/postgresql/data" ]
     ports: [ "5432:5432" ]
+  redis:
+    image: redis:7
   api:
     build: ./backend
     environment:
+      REDIS_URL: redis://redis:6379/0
       DATABASE_URL: postgresql+psycopg://sanctumsure_app:devapp@db:5432/sanctumsure
       DATABASE_OWNER_URL: postgresql+psycopg://sanctumsure_owner:devowner@db:5432/sanctumsure
       JWT_SECRET: dev-only-change-me-dev-only-change-me
       STORAGE_DIR: /data/storage
     volumes: [ "storage:/data/storage" ]
     command: sh -c "alembic upgrade head && python -m app.seed.seed --demo && uvicorn app.main:app --host 0.0.0.0 --port 8000"
-    depends_on: [ db ]
+    depends_on: [ db, redis ]
     ports: [ "8000:8000" ]
   web:
     build: ./frontend

@@ -1,4 +1,4 @@
-# Security and data protection (Phase 4 state)
+# Security and data protection
 
 ## Controls implemented
 
@@ -8,15 +8,17 @@
   role sees nothing. Tests prove cross-tenant reads and writes fail even with raw SQL.
 - **No tenant enumeration.** Inaccessible organisations return 404, not 403.
 - **Passwords:** Argon2id, 12+ characters, deny-list, timing-equalised unknown-user path.
-- **Sessions:** 15-minute JWT access tokens; rotating refresh tokens stored hashed; reuse revokes the family; reset revokes all.
-- **MFA:** TOTP; separate short-lived challenge token type.
-- **Abuse:** rate limits on login, sign-up, MFA and reset; account lockout after 5 failures; login history.
+- **Sessions:** 15-minute JWT access tokens held in memory; rotating refresh tokens stored hashed and sent only as an httpOnly, SameSite=Strict cookie on `/api/auth` (never readable by page scripts); reuse revokes the family; sign-out and password reset revoke sessions.
+- **MFA:** TOTP; secrets encrypted in the database (AES-256-GCM, `FIELD_ENCRYPTION_KEY`); separate short-lived challenge token type; required for administrator roles (`MFA_REQUIRED_ROLES`) and remembered across session refreshes.
+- **Abuse:** rate limits on login, sign-up, MFA, reset and the assistant, shared across API instances through Redis; account lockout after 5 failures; login history (append-only).
 - **Least privilege:** per-organisation roles; grant limits prevent escalation; adviser access can expire;
   support staff have no tenant access by default.
 - **Audit:** append-only (UPDATE/DELETE revoked); DOB, address, secrets redacted from audit payloads.
 - **Personal data minimisation:** trustee DOB and home address hidden from roles without `trustees.view_private`.
-- **Headers:** nosniff, frame deny, referrer policy, no-store; HSTS in production; API docs disabled in production.
-- **Secrets:** environment variables only; production refuses the default JWT secret; nothing sensitive in the frontend.
+- **Headers:** CSP `default-src 'none'` on API responses, nosniff, frame deny, referrer policy, no-store; HSTS in production; API docs disabled in production.
+- **Secrets:** environment variables from a secrets manager; production refuses default JWT, storage and field keys, the development scanner, missing Redis and disabled admin MFA; nothing sensitive in the frontend.
+- **Continuous checks:** `test_security_sweep.py` fails the build if any table lacks row-level security, if the app role could bypass it, or if any organisation-scoped GET route answers another church; `pip-audit` and `npm audit` fail CI on known-vulnerable dependencies.
+- **Backups:** encrypted (age) daily dumps plus point-in-time recovery; restore drill and verification script in `deploy/backup/`.
 
 ### Documents (Phase 2)
 
@@ -77,10 +79,9 @@
 - Support requests are tenant data: a church sees only its own; support staff see requests (not church records). Internal notes are hidden from customers by a database policy, not just the screen. Customers are asked not to put trustee personal details or safeguarding information in requests.
 - The platform overview returns totals only, computed in a trusted session after the permission check.
 
-## Before production (tracked in the progress register)
+## Before production
 
-httpOnly cookie sessions, Redis rate limiting, KMS-encrypted MFA secrets, enforced admin MFA, WAF,
-encrypted backups with restore drills, ClamAV with signature updates on every worker, S3 bucket policy and object versioning, dependency and container scanning gates, penetration test.
+See `docs/09-production-checklist.md`. Application-side items (cookie sessions, Redis rate limits, encrypted MFA secrets, enforced admin MFA, backup tooling, dependency gates) are done. Still needed in the real environment: WAF, ClamAV signature updates on every worker, S3 bucket policy and versioning, container scanning, an independent penetration test, and the data protection sign-off in `docs/08-data-protection.md`.
 
 ## Data protection notes
 

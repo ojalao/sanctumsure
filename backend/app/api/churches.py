@@ -275,6 +275,53 @@ def list_trustees(org_id: uuid.UUID, db: Session = Depends(get_db, scope="functi
     return [_trustee_out(t, can_private or t.user_id == user.id) for t in rows]
 
 
+class TrusteePatch(BaseModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=200)
+    email: EmailStr | None = None
+    phone: str | None = None
+    trustee_role: str | None = None
+    appointment_date: date | None = None
+    date_of_birth: date | None = None
+    home_address: str | None = None
+    country_of_residence: str | None = None
+    previous_names: str | None = None
+    resignation_date: date | None = None
+
+
+@router.patch("/{org_id}/trustees/{trustee_id}")
+def update_trustee(org_id: uuid.UUID, trustee_id: uuid.UUID, body: TrusteePatch, request: Request,
+                   db: Session = Depends(get_db, scope="function"), user: User = Depends(current_user)) -> dict:
+    """Correct a trustee's details or record a resignation. Changing details the Commission needs means
+    the trustee has to confirm them again. Private fields need permission to see private trustee data."""
+    from app.security.rbac import permissions_for
+    org, _ = _church(db, user, org_id, P.trustees_manage)
+    _, roles = require(db, user.id, org_id, P.org_view)
+    t = db.get(Trustee, trustee_id)
+    if not t or t.organisation_id != org.id:
+        raise HTTPException(404, "Trustee not found")
+    data = body.model_dump(exclude_unset=True)
+    if PRIVATE_FIELDS & data.keys() and P.trustees_view_private not in permissions_for(roles):
+        raise HTTPException(403, "You don't have permission to change private trustee details")
+    if "resignation_date" in data:
+        rd = data["resignation_date"]
+        if rd and t.appointment_date and rd < t.appointment_date:
+            raise HTTPException(422, "The resignation date can't be before the appointment date")
+        t.resignation_date = rd
+        t.status = "resigned" if rd else "active"
+    changed = []
+    for k, v in data.items():
+        if k != "resignation_date" and getattr(t, k) != v:
+            setattr(t, k, v)
+            changed.append(k)
+    if set(changed) & set(COMMISSION_FIELDS) and t.details_confirmed_at:
+        t.details_confirmed_at = None  # the trustee confirms the corrected details again
+    audit.record(db, action="trustee.resigned" if t.status == "resigned" and "resignation_date" in data else "trustee.updated",
+                 entity_type="trustee", entity_id=t.id, organisation_id=org.id, actor_user_id=user.id,
+                 after={"fields_changed": sorted(changed), "status": t.status}, ip=client_ip(request))
+    db.flush()
+    return _trustee_out(t, P.trustees_view_private in permissions_for(roles))
+
+
 @router.post("/{org_id}/trustees", status_code=201)
 def add_trustee(org_id: uuid.UUID, body: TrusteeIn, request: Request, db: Session = Depends(get_db, scope="function"),
                 user: User = Depends(current_user)) -> dict:

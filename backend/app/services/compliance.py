@@ -537,7 +537,8 @@ def traffic_light(cy: ComplianceYear | None, today: date) -> tuple[str, str]:
     if cy.status == "archived":
         return "done", f"Year ended {cy.year_end:%d %b %Y} completed"
     if cy.status == "submitted":
-        return "done", f"Year ended {cy.year_end:%d %b %Y} filed {cy.submitted_on:%d %b %Y}"
+        filed = f" filed {cy.submitted_on:%d %b %Y}" if cy.submitted_on else " filed"
+        return "done", f"Year ended {cy.year_end:%d %b %Y}{filed}"
     if cy.deadline:
         days = (cy.deadline - today).days
         if days < 0:

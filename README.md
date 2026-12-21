@@ -13,9 +13,12 @@ The product name is configuration (`PRODUCT_NAME`, `NEXT_PUBLIC_PRODUCT_NAME`).
 
 ## Status
 
-Phases 1 to 6 are built and tested: foundation, document intelligence, registration,
-the denomination portal, annual compliance with governance, reminders and notifications, and
-the regulatory assistant with its knowledge base and source monitoring.
+All eight phases are built and tested: foundation, document intelligence, registration,
+the denomination portal, annual compliance with governance, reminders and notifications,
+the regulatory assistant with its knowledge base and source monitoring, plans, billing and support,
+and production hardening. What still has to happen in a real hosting environment before launch
+(penetration test, data protection sign-off, Stripe and email set-up and so on) is in
+[docs/09-production-checklist.md](docs/09-production-checklist.md).
 Run `python -m app.worker` beside the API to process uploads in the background, send
 reminders hourly (or run `python -m app.services.reminders` daily from a scheduler) and, with
 `REGULATORY_MONITOR_ENABLED=true`, check monitored GOV.UK pages for changes once a day. See [docs/02-progress-register.md](docs/02-progress-register.md).
@@ -25,9 +28,27 @@ reminders hourly (or run `python -m app.services.reminders` daily from a schedul
 ```
 backend/    FastAPI API, SQLAlchemy models, Alembic migrations (incl. RLS), engines, tests
 frontend/   Next.js (App Router) + TypeScript + Tailwind portal
-docs/       Architecture, progress register, security, regulatory rules
-deploy/     Database bootstrap SQL
+docs/       Architecture, progress register, regulatory rules, security, API reference,
+            operations, test results, data protection, production checklist, user manuals (docs/manuals)
+deploy/     Database bootstrap SQL, backup / restore / verify scripts (deploy/backup)
+ops/perf/   Load-test timing scripts (data from `python -m app.seed.load_test`)
+e2e/        Accessibility scan (axe-core) against a running demo
 ```
+
+### Documentation
+
+| Document | For |
+|---|---|
+| [01 Architecture](docs/01-architecture.md) | Design, data model, journeys, roadmap |
+| [02 Progress register](docs/02-progress-register.md) | What's done, partial, outstanding; known limitations; test results |
+| [03 Regulatory rules](docs/03-regulatory-rules.md) | Every legal figure and its source |
+| [04 Security](docs/04-security.md) | Security controls |
+| [05 API](docs/05-api.md) | Endpoints and conventions ([OpenAPI](docs/api/openapi.json)) |
+| [06 Deployment and operations](docs/06-deployment-and-operations.md) | Production set-up, backups, restore drill, disaster recovery, incidents |
+| [07 Testing and performance](docs/07-testing-and-performance.md) | Test coverage, performance, accessibility results |
+| [08 Data protection](docs/08-data-protection.md) | Records of processing, Article 9, rights, DPIA outline (draft for sign-off) |
+| [09 Production checklist](docs/09-production-checklist.md) | Go-live sign-off |
+| [Church guide](docs/manuals/church-user-manual.md) · [Denomination guide](docs/manuals/denomination-admin-manual.md) · [Platform admin guide](docs/manuals/platform-admin-manual.md) | User manuals |
 
 ## Run locally
 
@@ -111,7 +132,7 @@ shown with a "Demonstration data" label.
 ## Tests
 
 ```bash
-cd backend && pytest -q     # 129 tests: engines, auth, MFA, RBAC, RLS tenant isolation, documents, API flows
+cd backend && pytest -q     # 143 tests (needs Redis for one test: REDIS_TEST_URL, default redis://127.0.0.1:6379/15): engines, auth, MFA, RBAC, RLS tenant isolation, documents, API flows
 ```
 
 The tests run against a real PostgreSQL database as the RLS-restricted application role.
