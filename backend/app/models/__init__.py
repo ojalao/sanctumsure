@@ -11,3 +11,5 @@ from app.models.registration import (ApplicationApproval, ChurchActivity, Narrat
 from app.models.denominations import ImportBatch, OrgMessage, SupportAssignment  # noqa: F401
 from app.models.compliance import (ComplianceApproval, ComplianceSettings, ComplianceYear, GovernancePolicy,  # noqa: F401
                                    InsuranceRecord, PolicyReview, ReminderLog, RiskEntry, SafeguardingOversight, SeriousIncident)
+from app.models.regulatory import (AssistantQuery, KnowledgeChunk, RegulatoryReviewFlag,  # noqa: F401
+                                   RegulatorySource, RegulatoryUpdate, SourceVersion)

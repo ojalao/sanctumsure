@@ -9,7 +9,9 @@ safely. It works in the system tenant context because it serves every church;
 it only ever reads the file it has claimed and writes results for that file's
 own organisation.
 
-It also runs the reminder scheduler once an hour (REMINDER_INTERVAL_SECONDS).
+It also runs the reminder scheduler once an hour (REMINDER_INTERVAL_SECONDS) and, when
+REGULATORY_MONITOR_ENABLED=true, checks monitored GOV.UK sources for changes once a day
+(REGULATORY_MONITOR_INTERVAL_SECONDS).
 Reminders are recorded in reminder_log, so running it on several workers is safe.
 """
 import logging
@@ -19,7 +21,8 @@ import time
 
 from app.db import system_session
 from app.documents.pipeline import process_queued
-from app.services import reminders
+from app.config import get_settings
+from app.services import regulatory, reminders
 
 log = logging.getLogger("sanctumsure.worker")
 _stop = False
@@ -37,7 +40,17 @@ def main(poll_seconds: float = 2.0) -> None:
     log.info("Document worker started")
     interval = float(os.environ.get("REMINDER_INTERVAL_SECONDS", "3600"))
     next_reminders = 0.0
+    settings = get_settings()
+    next_monitor = 0.0 if settings.regulatory_monitor_enabled else float("inf")
     while not _stop:
+        if time.monotonic() >= next_monitor:
+            try:
+                with system_session() as db:
+                    counts = regulatory.run_monitor(db)
+                log.info("Regulatory monitor run: %s", counts)
+            except Exception:  # a monitoring failure must not stop the worker
+                log.exception("Regulatory monitor run failed")
+            next_monitor = time.monotonic() + settings.regulatory_monitor_interval_seconds
         if time.monotonic() >= next_reminders:
             try:
                 with system_session() as db:

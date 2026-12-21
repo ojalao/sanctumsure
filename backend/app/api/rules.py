@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import client_ip, current_user, get_db
 from app.api.schemas import RuleSetProposalIn
-from app.models import Organisation, OrgType, RegulatoryRule, RegulatoryRuleSet, User
+from app.models import Organisation, OrgType, RegulatoryRule, RegulatoryRuleSet, RegulatoryUpdate, User
 from app.security.rbac import P, permissions_for
 from app.services import audit
 from app.services.access import roles_for
@@ -27,7 +27,8 @@ def _out(rs: RegulatoryRuleSet, with_rules: bool = True) -> dict:
     d = {"id": str(rs.id), "key": rs.key, "version": rs.version, "title": rs.title, "jurisdiction": rs.jurisdiction,
          "effective_from": rs.effective_from.isoformat(),
          "effective_to": rs.effective_to.isoformat() if rs.effective_to else None, "status": rs.status,
-         "change_summary": rs.change_summary, "approved_at": rs.approved_at.isoformat() if rs.approved_at else None}
+         "change_summary": rs.change_summary,
+         "source_update_id": str(rs.source_update_id) if rs.source_update_id else None, "approved_at": rs.approved_at.isoformat() if rs.approved_at else None}
     if with_rules:
         d["rules"] = [{"key": r.key, "value": r.value, "description": r.description, "classification": r.classification,
                        "citation_title": r.citation_title, "citation_url": r.citation_url,
@@ -52,10 +53,12 @@ def propose(body: RuleSetProposalIn, request: Request, db: Session = Depends(get
             raise HTTPException(422, f"Rule {r.get('key')} is missing {sorted(missing)}")
         if r["classification"] not in CLASSIFICATIONS:
             raise HTTPException(422, f"Unknown classification {r['classification']}")
+    if body.source_update_id and not db.get(RegulatoryUpdate, body.source_update_id):
+        raise HTTPException(422, "Unknown regulatory update")
     version = (db.scalar(select(func.max(RegulatoryRuleSet.version)).where(RegulatoryRuleSet.key == body.key)) or 0) + 1
     rs = RegulatoryRuleSet(key=body.key, version=version, title=body.title, effective_from=body.effective_from,
                            effective_to=body.effective_to, status="pending_approval", change_summary=body.change_summary,
-                           proposed_by=user.id)
+                           proposed_by=user.id, source_update_id=body.source_update_id)
     rs.rules = [RegulatoryRule(**{k: r.get(k) for k in ("key", "value", "description", "classification",
                                                          "citation_title", "citation_url", "verification_note")})
                 for r in body.rules]

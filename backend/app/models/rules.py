@@ -34,6 +34,8 @@ class RegulatoryRuleSet(TimestampMixin, Base):
     proposed_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     approved_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The regulatory update that prompted this version, when there was one.
+    source_update_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("regulatory_updates.id", ondelete="SET NULL"))
 
     rules: Mapped[list["RegulatoryRule"]] = relationship(back_populates="rule_set", cascade="all, delete-orphan")
 
